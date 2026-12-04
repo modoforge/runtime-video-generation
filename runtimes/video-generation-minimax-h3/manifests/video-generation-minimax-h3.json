@@ -1,0 +1,1578 @@
+{
+  "default_model": "minimax-h3-fl2va-pruned",
+  "features": {
+    "composable_lora_limit": 4,
+    "max_reference_audio": 3,
+    "max_reference_images": 9,
+    "max_reference_videos": 3,
+    "max_references": 12,
+    "supported_durations_sec": [
+      5,
+      15
+    ],
+    "supported_input_roles": [
+      "first_frame",
+      "last_frame",
+      "reference_image",
+      "reference_video",
+      "reference_audio"
+    ],
+    "supported_modes": [
+      "text_to_video",
+      "image_to_video",
+      "first_last_frame_to_video",
+      "reference_to_video"
+    ],
+    "supports_audio_generation": true,
+    "supports_batch_submit": false,
+    "supports_callback": false,
+    "supports_guidance_scale": false,
+    "supports_inference_steps": true,
+    "supports_lora": true,
+    "supports_negative_prompt": false,
+    "supports_seed": true,
+    "turbo_steps_fix_inference_steps": true
+  },
+  "kind": "video-generation",
+  "provider": "minimax-h3",
+  "sampler": {
+    "default_steps": 50,
+    "kind": "euler",
+    "step_range": [
+      1,
+      100
+    ],
+    "turbo_steps": [
+      4,
+      8
+    ]
+  },
+  "server": {
+    "default_concurrency": 1,
+    "protocol": "video-generation-v1",
+    "supports_generation_cancellation": true,
+    "supports_sessions": false,
+    "transport_scope": "local-filesystem"
+  },
+  "supported_components": [
+    {
+      "format": "diffusers",
+      "id": "transformer-fl2va-bf16",
+      "kind": "transformer",
+      "license": "MiniMax-H3-Community-License",
+      "memory": {
+        "activation_mib": 1024,
+        "activation_per_frame_pixel": 70,
+        "block_mib": 1232,
+        "blocks": 50,
+        "stack_mib": 61567,
+        "trunk_mib": 1644
+      },
+      "memory_plans": [
+        "resident",
+        "staged",
+        "streamed"
+      ],
+      "precision": "bf16",
+      "pruned": false,
+      "size_gb": 66.3,
+      "sources": [
+        {
+          "files": [
+            "config.json",
+            "diffusion_pytorch_model.safetensors.index.json",
+            "diffusion_pytorch_model-00001-of-00014.safetensors",
+            "diffusion_pytorch_model-00002-of-00014.safetensors",
+            "diffusion_pytorch_model-00003-of-00014.safetensors",
+            "diffusion_pytorch_model-00004-of-00014.safetensors",
+            "diffusion_pytorch_model-00005-of-00014.safetensors",
+            "diffusion_pytorch_model-00006-of-00014.safetensors",
+            "diffusion_pytorch_model-00007-of-00014.safetensors",
+            "diffusion_pytorch_model-00008-of-00014.safetensors",
+            "diffusion_pytorch_model-00009-of-00014.safetensors",
+            "diffusion_pytorch_model-00010-of-00014.safetensors",
+            "diffusion_pytorch_model-00011-of-00014.safetensors",
+            "diffusion_pytorch_model-00012-of-00014.safetensors",
+            "diffusion_pytorch_model-00013-of-00014.safetensors",
+            "diffusion_pytorch_model-00014-of-00014.safetensors"
+          ],
+          "repo": "MiniMaxAI/MiniMax-H3",
+          "revision": "42ed227ee7df40d41602854ae760620d6eb651fe",
+          "subfolder": "transformer"
+        }
+      ],
+      "workflow": "fl2va"
+    },
+    {
+      "format": "comfy",
+      "id": "transformer-fl2va-comfy-bf16",
+      "kind": "transformer",
+      "license": "MiniMax-H3-Community-License",
+      "memory": {
+        "activation_mib": 1024,
+        "activation_per_frame_pixel": 70,
+        "block_mib": 737,
+        "blocks": 50,
+        "stack_mib": 36835,
+        "trunk_mib": 1529
+      },
+      "memory_plans": [
+        "resident",
+        "staged",
+        "streamed"
+      ],
+      "precision": "bf16",
+      "pruned": true,
+      "size_gb": 40.2,
+      "sources": [
+        {
+          "files": [
+            "minimax_h3_fl2va_pruned_bf16.safetensors"
+          ],
+          "repo": "Comfy-Org/MiniMax-H3",
+          "revision": "54472221d27c695fca9621b0c3ed52f06c4af707",
+          "subfolder": "diffusion_models"
+        }
+      ],
+      "workflow": "fl2va"
+    },
+    {
+      "format": "comfy",
+      "id": "transformer-fl2va-comfy-int8",
+      "kind": "transformer",
+      "license": "MiniMax-H3-Community-License",
+      "memory": {
+        "activation_mib": 1024,
+        "activation_per_frame_pixel": 70,
+        "block_mib": 370,
+        "blocks": 50,
+        "stack_mib": 18471,
+        "trunk_mib": 1529
+      },
+      "memory_plans": [
+        "resident",
+        "staged",
+        "streamed"
+      ],
+      "precision": "int8",
+      "pruned": true,
+      "quantization": "int8_convrot",
+      "size_gb": 21.0,
+      "sources": [
+        {
+          "files": [
+            "minimax_h3_fl2va_pruned_int8_convrot.safetensors"
+          ],
+          "repo": "Comfy-Org/MiniMax-H3",
+          "revision": "54472221d27c695fca9621b0c3ed52f06c4af707",
+          "subfolder": "diffusion_models"
+        }
+      ],
+      "workflow": "fl2va"
+    },
+    {
+      "format": "comfy",
+      "id": "transformer-fl2va-comfy-w6a8",
+      "kind": "transformer",
+      "license": "MiniMax-H3-Community-License",
+      "memory": {
+        "activation_mib": 1024,
+        "activation_per_frame_pixel": 70,
+        "block_mib": 290,
+        "blocks": 50,
+        "stack_mib": 14452,
+        "trunk_mib": 794
+      },
+      "memory_plans": [
+        "resident",
+        "staged",
+        "streamed"
+      ],
+      "precision": "w6a8",
+      "pruned": true,
+      "quantization": "w6a8",
+      "size_gb": 16.0,
+      "sources": [
+        {
+          "files": [
+            "minimax_h3_fl2va_pruned_w6a8.safetensors"
+          ],
+          "repo": "Comfy-Org/MiniMax-H3",
+          "revision": "54472221d27c695fca9621b0c3ed52f06c4af707",
+          "subfolder": "diffusion_models"
+        }
+      ],
+      "workflow": "fl2va"
+    },
+    {
+      "format": "comfy",
+      "id": "transformer-fl2va-comfy-fp8",
+      "kind": "transformer",
+      "license": "MiniMax-H3-Community-License",
+      "memory": {
+        "activation_mib": 1024,
+        "activation_per_frame_pixel": 70,
+        "block_mib": 370,
+        "blocks": 50,
+        "stack_mib": 18460,
+        "trunk_mib": 1529
+      },
+      "memory_plans": [
+        "resident",
+        "staged",
+        "streamed"
+      ],
+      "precision": "fp8",
+      "pruned": true,
+      "quantization": "fp8_scaled",
+      "size_gb": 21.0,
+      "sources": [
+        {
+          "files": [
+            "minimax_h3_fl2va_pruned_fp8_scaled.safetensors"
+          ],
+          "repo": "Comfy-Org/MiniMax-H3",
+          "revision": "54472221d27c695fca9621b0c3ed52f06c4af707",
+          "subfolder": "diffusion_models"
+        }
+      ],
+      "workflow": "fl2va"
+    },
+    {
+      "format": "comfy",
+      "id": "transformer-fl2va-sulphur3-bf16",
+      "kind": "transformer",
+      "license": "MiniMax-H3-Community-License",
+      "memory": {
+        "activation_mib": 1024,
+        "activation_per_frame_pixel": 70,
+        "block_mib": 737,
+        "blocks": 50,
+        "stack_mib": 36835,
+        "trunk_mib": 1529
+      },
+      "memory_plans": [
+        "resident",
+        "staged",
+        "streamed"
+      ],
+      "precision": "bf16",
+      "pruned": true,
+      "size_gb": 40.2,
+      "sources": [
+        {
+          "files": [
+            "s3.safetensors"
+          ],
+          "repo": "SulphurAI/Sulphur-3",
+          "revision": "988224b9913740d60ee54b5a53c7a892467edc76",
+          "sha256": {
+            "s3.safetensors": "410bfffc7dd999a56dbabad5c2801bd67bcdc81557abfff513155b332d8c0a64"
+          },
+          "subfolder": ""
+        }
+      ],
+      "workflow": "fl2va"
+    },
+    {
+      "format": "comfy",
+      "id": "transformer-fl2va-sulphur3-w4a8",
+      "kind": "transformer",
+      "license": "MiniMax-H3-Community-License",
+      "memory": {
+        "activation_mib": 1024,
+        "activation_per_frame_pixel": 70,
+        "block_mib": 209,
+        "blocks": 50,
+        "stack_mib": 10432,
+        "trunk_mib": 473
+      },
+      "memory_plans": [
+        "resident",
+        "staged",
+        "streamed"
+      ],
+      "precision": "w4a8",
+      "pruned": true,
+      "quantization": "w4a8",
+      "size_gb": 11.4,
+      "sources": [
+        {
+          "files": [
+            "s3_w4a8.safetensors"
+          ],
+          "repo": "SulphurAI/Sulphur-3",
+          "revision": "988224b9913740d60ee54b5a53c7a892467edc76",
+          "sha256": {
+            "s3_w4a8.safetensors": "6c496c746d380bc371e5b9ef0c81cbea4f107e8fba1ac3f6b7d821c4e96e9ae0"
+          },
+          "subfolder": "quantized"
+        }
+      ],
+      "workflow": "fl2va"
+    },
+    {
+      "format": "diffusers",
+      "id": "transformer-ref2va-bf16",
+      "kind": "transformer",
+      "license": "MiniMax-H3-Community-License",
+      "memory": {
+        "activation_mib": 1024,
+        "activation_per_frame_pixel": 70,
+        "block_mib": 1232,
+        "blocks": 50,
+        "stack_mib": 61567,
+        "trunk_mib": 1644
+      },
+      "memory_plans": [
+        "resident",
+        "staged",
+        "streamed"
+      ],
+      "precision": "bf16",
+      "pruned": false,
+      "size_gb": 66.3,
+      "sources": [
+        {
+          "files": [
+            "config.json",
+            "diffusion_pytorch_model.safetensors.index.json",
+            "diffusion_pytorch_model-00001-of-00014.safetensors",
+            "diffusion_pytorch_model-00002-of-00014.safetensors",
+            "diffusion_pytorch_model-00003-of-00014.safetensors",
+            "diffusion_pytorch_model-00004-of-00014.safetensors",
+            "diffusion_pytorch_model-00005-of-00014.safetensors",
+            "diffusion_pytorch_model-00006-of-00014.safetensors",
+            "diffusion_pytorch_model-00007-of-00014.safetensors",
+            "diffusion_pytorch_model-00008-of-00014.safetensors",
+            "diffusion_pytorch_model-00009-of-00014.safetensors",
+            "diffusion_pytorch_model-00010-of-00014.safetensors",
+            "diffusion_pytorch_model-00011-of-00014.safetensors",
+            "diffusion_pytorch_model-00012-of-00014.safetensors",
+            "diffusion_pytorch_model-00013-of-00014.safetensors",
+            "diffusion_pytorch_model-00014-of-00014.safetensors"
+          ],
+          "repo": "MiniMaxAI/MiniMax-H3",
+          "revision": "42ed227ee7df40d41602854ae760620d6eb651fe",
+          "subfolder": "transformer_ref"
+        }
+      ],
+      "workflow": "ref2va"
+    },
+    {
+      "format": "comfy",
+      "id": "transformer-ref2va-comfy-bf16",
+      "kind": "transformer",
+      "license": "MiniMax-H3-Community-License",
+      "memory": {
+        "activation_mib": 1024,
+        "activation_per_frame_pixel": 70,
+        "block_mib": 737,
+        "blocks": 50,
+        "stack_mib": 36835,
+        "trunk_mib": 1529
+      },
+      "memory_plans": [
+        "resident",
+        "staged",
+        "streamed"
+      ],
+      "precision": "bf16",
+      "pruned": true,
+      "size_gb": 40.2,
+      "sources": [
+        {
+          "files": [
+            "minimax_h3_ref2va_pruned_bf16.safetensors"
+          ],
+          "repo": "Comfy-Org/MiniMax-H3",
+          "revision": "54472221d27c695fca9621b0c3ed52f06c4af707",
+          "subfolder": "diffusion_models"
+        }
+      ],
+      "workflow": "ref2va"
+    },
+    {
+      "format": "comfy",
+      "id": "transformer-ref2va-comfy-int8",
+      "kind": "transformer",
+      "license": "MiniMax-H3-Community-License",
+      "memory": {
+        "activation_mib": 1024,
+        "activation_per_frame_pixel": 70,
+        "block_mib": 370,
+        "blocks": 50,
+        "stack_mib": 18471,
+        "trunk_mib": 1529
+      },
+      "memory_plans": [
+        "resident",
+        "staged",
+        "streamed"
+      ],
+      "precision": "int8",
+      "pruned": true,
+      "quantization": "int8_convrot",
+      "size_gb": 21.0,
+      "sources": [
+        {
+          "files": [
+            "minimax_h3_ref2va_pruned_int8_convrot.safetensors"
+          ],
+          "repo": "Comfy-Org/MiniMax-H3",
+          "revision": "54472221d27c695fca9621b0c3ed52f06c4af707",
+          "subfolder": "diffusion_models"
+        }
+      ],
+      "workflow": "ref2va"
+    },
+    {
+      "format": "comfy",
+      "id": "transformer-ref2va-comfy-w6a8",
+      "kind": "transformer",
+      "license": "MiniMax-H3-Community-License",
+      "memory": {
+        "activation_mib": 1024,
+        "activation_per_frame_pixel": 70,
+        "block_mib": 290,
+        "blocks": 50,
+        "stack_mib": 14452,
+        "trunk_mib": 794
+      },
+      "memory_plans": [
+        "resident",
+        "staged",
+        "streamed"
+      ],
+      "precision": "w6a8",
+      "pruned": true,
+      "quantization": "w6a8",
+      "size_gb": 16.0,
+      "sources": [
+        {
+          "files": [
+            "minimax_h3_ref2va_pruned_w6a8.safetensors"
+          ],
+          "repo": "Comfy-Org/MiniMax-H3",
+          "revision": "54472221d27c695fca9621b0c3ed52f06c4af707",
+          "subfolder": "diffusion_models"
+        }
+      ],
+      "workflow": "ref2va"
+    },
+    {
+      "format": "comfy",
+      "id": "transformer-ref2va-comfy-fp8",
+      "kind": "transformer",
+      "license": "MiniMax-H3-Community-License",
+      "memory": {
+        "activation_mib": 1024,
+        "activation_per_frame_pixel": 70,
+        "block_mib": 370,
+        "blocks": 50,
+        "stack_mib": 18460,
+        "trunk_mib": 1529
+      },
+      "memory_plans": [
+        "resident",
+        "staged",
+        "streamed"
+      ],
+      "precision": "fp8",
+      "pruned": true,
+      "quantization": "fp8_scaled",
+      "size_gb": 21.0,
+      "sources": [
+        {
+          "files": [
+            "minimax_h3_ref2va_pruned_fp8_scaled.safetensors"
+          ],
+          "repo": "Comfy-Org/MiniMax-H3",
+          "revision": "54472221d27c695fca9621b0c3ed52f06c4af707",
+          "subfolder": "diffusion_models"
+        }
+      ],
+      "workflow": "ref2va"
+    },
+    {
+      "format": "diffusers",
+      "id": "text_encoder-bf16",
+      "kind": "text_encoder",
+      "license": "MiniMax-H3-Community-License",
+      "memory": {
+        "activation_mib": 1024,
+        "block_mib": 931,
+        "blocks": 50,
+        "stack_mib": 46502,
+        "trunk_mib": 2620
+      },
+      "memory_plans": [
+        "resident",
+        "staged",
+        "streamed"
+      ],
+      "precision": "bf16",
+      "size_gb": 66.7,
+      "sources": [
+        {
+          "files": [
+            "config.json",
+            "model.safetensors.index.json",
+            "model-00001-of-00014.safetensors",
+            "model-00002-of-00014.safetensors",
+            "model-00003-of-00014.safetensors",
+            "model-00004-of-00014.safetensors",
+            "model-00005-of-00014.safetensors",
+            "model-00006-of-00014.safetensors",
+            "model-00007-of-00014.safetensors",
+            "model-00008-of-00014.safetensors",
+            "model-00009-of-00014.safetensors",
+            "model-00010-of-00014.safetensors",
+            "model-00011-of-00014.safetensors",
+            "model-00012-of-00014.safetensors",
+            "model-00013-of-00014.safetensors",
+            "model-00014-of-00014.safetensors"
+          ],
+          "repo": "MiniMaxAI/MiniMax-H3",
+          "revision": "42ed227ee7df40d41602854ae760620d6eb651fe",
+          "subfolder": "text_encoder"
+        }
+      ]
+    },
+    {
+      "format": "comfy",
+      "id": "text_encoder-comfy-int8",
+      "kind": "text_encoder",
+      "license": "MiniMax-H3-Community-License",
+      "memory": {
+        "activation_mib": 1024,
+        "block_mib": 466,
+        "blocks": 50,
+        "stack_mib": 23265,
+        "trunk_mib": 2620
+      },
+      "memory_plans": [
+        "resident",
+        "staged",
+        "streamed"
+      ],
+      "precision": "int8",
+      "quantization": "int8_convrot",
+      "size_gb": 27.1,
+      "sources": [
+        {
+          "files": [
+            "qwen3vl_32b_minimax_h3_int8_convrot.safetensors"
+          ],
+          "repo": "Comfy-Org/MiniMax-H3",
+          "revision": "54472221d27c695fca9621b0c3ed52f06c4af707",
+          "subfolder": "text_encoders"
+        }
+      ]
+    },
+    {
+      "format": "comfy",
+      "id": "text_encoder-comfy-nvfp4",
+      "kind": "text_encoder",
+      "license": "MiniMax-H3-Community-License",
+      "memory": {
+        "activation_mib": 1024,
+        "block_mib": 262,
+        "blocks": 50,
+        "stack_mib": 13083,
+        "trunk_mib": 2620
+      },
+      "memory_plans": [
+        "resident",
+        "staged",
+        "streamed"
+      ],
+      "precision": "nvfp4",
+      "quantization": "nvfp4_awq",
+      "size_gb": 15.7,
+      "sources": [
+        {
+          "files": [
+            "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"
+          ],
+          "repo": "Comfy-Org/MiniMax-H3",
+          "revision": "54472221d27c695fca9621b0c3ed52f06c4af707",
+          "subfolder": "text_encoders"
+        }
+      ]
+    },
+    {
+      "format": "diffusers",
+      "id": "text_encoder-config",
+      "kind": "text_encoder_config",
+      "license": "MiniMax-H3-Community-License",
+      "sources": [
+        {
+          "files": [
+            "config.json"
+          ],
+          "repo": "MiniMaxAI/MiniMax-H3",
+          "revision": "42ed227ee7df40d41602854ae760620d6eb651fe",
+          "subfolder": "text_encoder"
+        }
+      ]
+    },
+    {
+      "format": "peft",
+      "id": "sampler_adapter-turbo-fl2va-4step",
+      "kind": "sampler_adapter",
+      "license": "MiniMax-H3-Community-License",
+      "sigma_shift": {
+        "audio": 3.0,
+        "video": 6.0
+      },
+      "size_gb": 1.4,
+      "sources": [
+        {
+          "files": [
+            "minimax_h3_fl2v_turbo_4step_v1.3_768p_bf16.safetensors"
+          ],
+          "repo": "lightx2v/Minimax-h3-Turbo",
+          "revision": "ff0edf44b7a96e1b1b4a0c84287dfe9f6a7d133e",
+          "sha256": {
+            "minimax_h3_fl2v_turbo_4step_v1.3_768p_bf16.safetensors": "97b775707bb5732e01dba0cf3833d3fe2947c953859d4d05ea3bd74894c43d2b"
+          },
+          "subfolder": ""
+        }
+      ],
+      "steps": 4,
+      "workflow": "fl2va"
+    },
+    {
+      "format": "peft",
+      "id": "sampler_adapter-turbo-fl2va-8step",
+      "kind": "sampler_adapter",
+      "license": "MiniMax-H3-Community-License",
+      "sigma_shift": {
+        "audio": 3.0,
+        "video": 6.0
+      },
+      "size_gb": 1.4,
+      "sources": [
+        {
+          "files": [
+            "minimax_h3_fl2v_turbo_8step_v1.1_768p_bf16.safetensors"
+          ],
+          "repo": "lightx2v/Minimax-h3-Turbo",
+          "revision": "ff0edf44b7a96e1b1b4a0c84287dfe9f6a7d133e",
+          "sha256": {
+            "minimax_h3_fl2v_turbo_8step_v1.1_768p_bf16.safetensors": "fb41185df94bf01f9ac1aeedc2f07e5f748da3b237d18a16f5b3f5960839fdab"
+          },
+          "subfolder": ""
+        }
+      ],
+      "steps": 8,
+      "workflow": "fl2va"
+    },
+    {
+      "format": "peft",
+      "id": "sampler_adapter-turbo-fl2va-8step-adaln",
+      "kind": "sampler_adapter",
+      "license": "MiniMax-H3-Community-License",
+      "sigma_shift": {
+        "audio": 3.0,
+        "video": 12.0
+      },
+      "size_gb": 1.5,
+      "sources": [
+        {
+          "files": [
+            "minimax_h3_fl2v_turbo_8step_v1.2_768p_bf16.safetensors"
+          ],
+          "repo": "lightx2v/Minimax-h3-Turbo",
+          "revision": "ff0edf44b7a96e1b1b4a0c84287dfe9f6a7d133e",
+          "sha256": {
+            "minimax_h3_fl2v_turbo_8step_v1.2_768p_bf16.safetensors": "4c94278f9207209c193efd489e89c992d225e3fb3986c3658cf992c1e51f7b39"
+          },
+          "subfolder": ""
+        }
+      ],
+      "steps": 8,
+      "workflow": "fl2va"
+    },
+    {
+      "format": "peft",
+      "id": "sampler_adapter-turbo-ref2va-4step",
+      "kind": "sampler_adapter",
+      "license": "MiniMax-H3-Community-License",
+      "sigma_shift": {
+        "audio": 3.0,
+        "video": 12.0
+      },
+      "size_gb": 1.4,
+      "sources": [
+        {
+          "files": [
+            "minimax_h3_ref2v_turbo_4step_v1.0_768p_bf16.safetensors"
+          ],
+          "repo": "lightx2v/Minimax-h3-Turbo",
+          "revision": "ff0edf44b7a96e1b1b4a0c84287dfe9f6a7d133e",
+          "sha256": {
+            "minimax_h3_ref2v_turbo_4step_v1.0_768p_bf16.safetensors": "e470d3043fb3b8b4f8f77be39e3498071d18f09fd8658150eeb5bc6bb9a32d43"
+          },
+          "subfolder": ""
+        }
+      ],
+      "steps": 4,
+      "workflow": "ref2va"
+    },
+    {
+      "format": "peft",
+      "id": "sampler_adapter-turbo-ref2va-8step",
+      "kind": "sampler_adapter",
+      "license": "MiniMax-H3-Community-License",
+      "sigma_shift": {
+        "audio": 3.0,
+        "video": 12.0
+      },
+      "size_gb": 1.4,
+      "sources": [
+        {
+          "files": [
+            "minimax_h3_ref2v_turbo_8step_v1.1_768p_bf16.safetensors"
+          ],
+          "repo": "lightx2v/Minimax-h3-Turbo",
+          "revision": "ff0edf44b7a96e1b1b4a0c84287dfe9f6a7d133e",
+          "sha256": {
+            "minimax_h3_ref2v_turbo_8step_v1.1_768p_bf16.safetensors": "46c64fc94509489f18dd1f545172e30c8df7d4cc50a30e96744409b4288c937d"
+          },
+          "subfolder": ""
+        }
+      ],
+      "steps": 8,
+      "workflow": "ref2va"
+    },
+    {
+      "format": "diffusers",
+      "id": "vae",
+      "kind": "vae",
+      "license": "MiniMax-H3-Community-License",
+      "memory": {
+        "activation_per_frame_pixel": 53,
+        "activation_per_pixel": 3500,
+        "mib": 9933
+      },
+      "memory_plans": [
+        "resident",
+        "staged"
+      ],
+      "precisions": {
+        "bf16": {
+          "memory": {
+            "activation_per_frame_pixel": 43,
+            "activation_per_pixel": 1500,
+            "mib": 5312
+          },
+          "memory_plans": [
+            "resident",
+            "staged"
+          ]
+        }
+      },
+      "size_gb": 10.4,
+      "sources": [
+        {
+          "files": [
+            "config.json",
+            "diffusion_pytorch_model.safetensors.index.json",
+            "diffusion_pytorch_model-00001-of-00003.safetensors",
+            "diffusion_pytorch_model-00002-of-00003.safetensors",
+            "diffusion_pytorch_model-00003-of-00003.safetensors"
+          ],
+          "repo": "MiniMaxAI/MiniMax-H3",
+          "revision": "42ed227ee7df40d41602854ae760620d6eb651fe",
+          "subfolder": "vae"
+        }
+      ]
+    },
+    {
+      "format": "diffusers",
+      "id": "audio_vae",
+      "kind": "audio_vae",
+      "license": "MiniMax-H3-Community-License",
+      "memory": {
+        "activation_mib": 1024,
+        "mib": 578
+      },
+      "memory_plans": [
+        "resident",
+        "staged"
+      ],
+      "size_gb": 0.6,
+      "sources": [
+        {
+          "files": [
+            "config.json",
+            "diffusion_pytorch_model.safetensors"
+          ],
+          "repo": "MiniMaxAI/MiniMax-H3",
+          "revision": "42ed227ee7df40d41602854ae760620d6eb651fe",
+          "subfolder": "audio_vae"
+        }
+      ]
+    },
+    {
+      "format": "diffusers",
+      "id": "tokenizer",
+      "kind": "tokenizer",
+      "license": "MiniMax-H3-Community-License",
+      "sources": [
+        {
+          "files": [
+            "tokenizer_config.json",
+            "tokenizer.json",
+            "vocab.json",
+            "merges.txt"
+          ],
+          "repo": "MiniMaxAI/MiniMax-H3",
+          "revision": "42ed227ee7df40d41602854ae760620d6eb651fe",
+          "subfolder": "tokenizer"
+        }
+      ]
+    },
+    {
+      "format": "diffusers",
+      "id": "processor",
+      "kind": "processor",
+      "license": "MiniMax-H3-Community-License",
+      "sources": [
+        {
+          "files": [
+            "preprocessor_config.json"
+          ],
+          "repo": "MiniMaxAI/MiniMax-H3",
+          "revision": "42ed227ee7df40d41602854ae760620d6eb651fe",
+          "subfolder": "processor"
+        }
+      ]
+    },
+    {
+      "format": "diffusers",
+      "id": "scheduler",
+      "kind": "scheduler",
+      "license": "MiniMax-H3-Community-License",
+      "sources": [
+        {
+          "files": [
+            "scheduler_config.json"
+          ],
+          "repo": "MiniMaxAI/MiniMax-H3",
+          "revision": "42ed227ee7df40d41602854ae760620d6eb651fe",
+          "subfolder": "scheduler"
+        }
+      ]
+    },
+    {
+      "format": "diffusers",
+      "id": "audio_scheduler",
+      "kind": "audio_scheduler",
+      "license": "MiniMax-H3-Community-License",
+      "sources": [
+        {
+          "files": [
+            "scheduler_config.json"
+          ],
+          "repo": "MiniMaxAI/MiniMax-H3",
+          "revision": "42ed227ee7df40d41602854ae760620d6eb651fe",
+          "subfolder": "audio_scheduler"
+        }
+      ]
+    },
+    {
+      "format": "diffusers",
+      "id": "pipeline-index",
+      "kind": "pipeline_index",
+      "license": "MiniMax-H3-Community-License",
+      "sources": [
+        {
+          "files": [
+            "model_index.json",
+            "modular_model_index.json"
+          ],
+          "repo": "MiniMaxAI/MiniMax-H3",
+          "revision": "42ed227ee7df40d41602854ae760620d6eb651fe",
+          "subfolder": ""
+        }
+      ]
+    }
+  ],
+  "supported_models": [
+    {
+      "adaln_curve": null,
+      "audio_sample_rate": 32000,
+      "canvas_multiple": 32,
+      "capabilities": [
+        "text_to_video",
+        "first_frame_to_video",
+        "last_frame_to_video",
+        "first_last_frame_to_video",
+        "joint_audio_generation",
+        "style_lora"
+      ],
+      "commercial_use": true,
+      "component_options": {
+        "sampler_adapter": {
+          "choices": [
+            [
+              null,
+              []
+            ],
+            [
+              4,
+              [
+                "sampler_adapter-turbo-fl2va-4step"
+              ]
+            ],
+            [
+              8,
+              [
+                "sampler_adapter-turbo-fl2va-8step-adaln"
+              ]
+            ]
+          ],
+          "parameters": [
+            "turbo_steps"
+          ]
+        },
+        "text_encoder": {
+          "choices": [
+            [
+              "bf16",
+              [
+                "text_encoder-bf16"
+              ]
+            ],
+            [
+              "int8",
+              [
+                "text_encoder-comfy-int8"
+              ]
+            ],
+            [
+              "nvfp4",
+              [
+                "text_encoder-comfy-nvfp4"
+              ]
+            ]
+          ],
+          "parameters": [
+            "text_encoder_precision"
+          ]
+        },
+        "transformer": {
+          "choices": [
+            [
+              "bf16",
+              [
+                "transformer-fl2va-bf16"
+              ]
+            ]
+          ],
+          "parameters": [
+            "model_precision"
+          ]
+        }
+      },
+      "components": [
+        "vae",
+        "audio_vae",
+        "tokenizer",
+        "processor",
+        "text_encoder-config",
+        "scheduler",
+        "audio_scheduler",
+        "pipeline-index"
+      ],
+      "default_short_edge": 768,
+      "download_gb": 144.0,
+      "duration_seconds": [
+        5,
+        15
+      ],
+      "id": "minimax-h3-fl2va",
+      "license": "MiniMax-H3-Community-License",
+      "license_source": "https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/42ed227ee7df40d41602854ae760620d6eb651fe/LICENSE",
+      "memory": {
+        "resident": {
+          "ram_mib": 4096,
+          "vram_mib": 127942
+        },
+        "staged": {
+          "ram_mib": 4096,
+          "vram_mib": 68309
+        },
+        "streamed": {
+          "ram_mib": 65663,
+          "vram_mib": 14538
+        }
+      },
+      "memory_plans": [
+        "resident",
+        "staged",
+        "streamed"
+      ],
+      "pruned": false,
+      "source": "https://huggingface.co/MiniMaxAI/MiniMax-H3/tree/42ed227ee7df40d41602854ae760620d6eb651fe",
+      "status": "implemented",
+      "supported_modes": [
+        "text_to_video",
+        "image_to_video",
+        "first_last_frame_to_video"
+      ],
+      "video_fps": 24,
+      "workflow": "fl2va"
+    },
+    {
+      "adaln_curve": {
+        "grid": 1025,
+        "rank": 8
+      },
+      "audio_sample_rate": 32000,
+      "canvas_multiple": 32,
+      "capabilities": [
+        "text_to_video",
+        "first_frame_to_video",
+        "last_frame_to_video",
+        "first_last_frame_to_video",
+        "joint_audio_generation",
+        "style_lora"
+      ],
+      "commercial_use": true,
+      "component_options": {
+        "sampler_adapter": {
+          "choices": [
+            [
+              null,
+              []
+            ],
+            [
+              4,
+              [
+                "sampler_adapter-turbo-fl2va-4step"
+              ]
+            ],
+            [
+              8,
+              [
+                "sampler_adapter-turbo-fl2va-8step"
+              ]
+            ]
+          ],
+          "parameters": [
+            "turbo_steps"
+          ]
+        },
+        "text_encoder": {
+          "choices": [
+            [
+              "int8",
+              [
+                "text_encoder-comfy-int8"
+              ]
+            ],
+            [
+              "bf16",
+              [
+                "text_encoder-bf16"
+              ]
+            ],
+            [
+              "nvfp4",
+              [
+                "text_encoder-comfy-nvfp4"
+              ]
+            ]
+          ],
+          "parameters": [
+            "text_encoder_precision"
+          ]
+        },
+        "transformer": {
+          "choices": [
+            [
+              "w6a8",
+              [
+                "transformer-fl2va-comfy-w6a8"
+              ]
+            ],
+            [
+              "int8",
+              [
+                "transformer-fl2va-comfy-int8"
+              ]
+            ],
+            [
+              "fp8",
+              [
+                "transformer-fl2va-comfy-fp8"
+              ]
+            ],
+            [
+              "bf16",
+              [
+                "transformer-fl2va-comfy-bf16"
+              ]
+            ]
+          ],
+          "parameters": [
+            "model_precision"
+          ]
+        }
+      },
+      "components": [
+        "vae",
+        "audio_vae",
+        "tokenizer",
+        "processor",
+        "text_encoder-config",
+        "scheduler",
+        "audio_scheduler",
+        "pipeline-index"
+      ],
+      "default_short_edge": 768,
+      "download_gb": 54.1,
+      "duration_seconds": [
+        5,
+        15
+      ],
+      "id": "minimax-h3-fl2va-pruned",
+      "license": "MiniMax-H3-Community-License",
+      "license_source": "https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/42ed227ee7df40d41602854ae760620d6eb651fe/LICENSE",
+      "memory": {
+        "resident": {
+          "ram_mib": 4096,
+          "vram_mib": 52119
+        },
+        "staged": {
+          "ram_mib": 4096,
+          "vram_mib": 27677
+        },
+        "streamed": {
+          "ram_mib": 18548,
+          "vram_mib": 8683
+        }
+      },
+      "memory_plans": [
+        "resident",
+        "staged",
+        "streamed"
+      ],
+      "pruned": true,
+      "source": "https://huggingface.co/MiniMaxAI/MiniMax-H3/tree/42ed227ee7df40d41602854ae760620d6eb651fe",
+      "status": "implemented",
+      "supported_modes": [
+        "text_to_video",
+        "image_to_video",
+        "first_last_frame_to_video"
+      ],
+      "video_fps": 24,
+      "workflow": "fl2va"
+    },
+    {
+      "adaln_curve": null,
+      "audio_sample_rate": 32000,
+      "canvas_multiple": 32,
+      "capabilities": [
+        "reference_to_video",
+        "image_reference",
+        "video_reference",
+        "audio_reference",
+        "joint_audio_generation",
+        "style_lora"
+      ],
+      "commercial_use": true,
+      "component_options": {
+        "sampler_adapter": {
+          "choices": [
+            [
+              null,
+              []
+            ],
+            [
+              4,
+              [
+                "sampler_adapter-turbo-ref2va-4step"
+              ]
+            ],
+            [
+              8,
+              [
+                "sampler_adapter-turbo-ref2va-8step"
+              ]
+            ]
+          ],
+          "parameters": [
+            "turbo_steps"
+          ]
+        },
+        "text_encoder": {
+          "choices": [
+            [
+              "bf16",
+              [
+                "text_encoder-bf16"
+              ]
+            ],
+            [
+              "int8",
+              [
+                "text_encoder-comfy-int8"
+              ]
+            ],
+            [
+              "nvfp4",
+              [
+                "text_encoder-comfy-nvfp4"
+              ]
+            ]
+          ],
+          "parameters": [
+            "text_encoder_precision"
+          ]
+        },
+        "transformer": {
+          "choices": [
+            [
+              "bf16",
+              [
+                "transformer-ref2va-bf16"
+              ]
+            ]
+          ],
+          "parameters": [
+            "model_precision"
+          ]
+        }
+      },
+      "components": [
+        "vae",
+        "audio_vae",
+        "tokenizer",
+        "processor",
+        "text_encoder-config",
+        "scheduler",
+        "audio_scheduler",
+        "pipeline-index"
+      ],
+      "default_short_edge": 768,
+      "download_gb": 144.0,
+      "duration_seconds": [
+        5,
+        15
+      ],
+      "id": "minimax-h3-ref2va",
+      "license": "MiniMax-H3-Community-License",
+      "license_source": "https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/42ed227ee7df40d41602854ae760620d6eb651fe/LICENSE",
+      "memory": {
+        "resident": {
+          "ram_mib": 4096,
+          "vram_mib": 127942
+        },
+        "staged": {
+          "ram_mib": 4096,
+          "vram_mib": 68309
+        },
+        "streamed": {
+          "ram_mib": 65663,
+          "vram_mib": 14538
+        }
+      },
+      "memory_plans": [
+        "resident",
+        "staged",
+        "streamed"
+      ],
+      "pruned": false,
+      "source": "https://huggingface.co/MiniMaxAI/MiniMax-H3/tree/42ed227ee7df40d41602854ae760620d6eb651fe",
+      "status": "implemented",
+      "supported_modes": [
+        "reference_to_video"
+      ],
+      "video_fps": 24,
+      "workflow": "ref2va"
+    },
+    {
+      "adaln_curve": {
+        "grid": 1025,
+        "rank": 8
+      },
+      "audio_sample_rate": 32000,
+      "canvas_multiple": 32,
+      "capabilities": [
+        "reference_to_video",
+        "image_reference",
+        "video_reference",
+        "audio_reference",
+        "joint_audio_generation",
+        "style_lora"
+      ],
+      "commercial_use": true,
+      "component_options": {
+        "sampler_adapter": {
+          "choices": [
+            [
+              null,
+              []
+            ],
+            [
+              4,
+              [
+                "sampler_adapter-turbo-ref2va-4step"
+              ]
+            ],
+            [
+              8,
+              [
+                "sampler_adapter-turbo-ref2va-8step"
+              ]
+            ]
+          ],
+          "parameters": [
+            "turbo_steps"
+          ]
+        },
+        "text_encoder": {
+          "choices": [
+            [
+              "int8",
+              [
+                "text_encoder-comfy-int8"
+              ]
+            ],
+            [
+              "bf16",
+              [
+                "text_encoder-bf16"
+              ]
+            ],
+            [
+              "nvfp4",
+              [
+                "text_encoder-comfy-nvfp4"
+              ]
+            ]
+          ],
+          "parameters": [
+            "text_encoder_precision"
+          ]
+        },
+        "transformer": {
+          "choices": [
+            [
+              "w6a8",
+              [
+                "transformer-ref2va-comfy-w6a8"
+              ]
+            ],
+            [
+              "int8",
+              [
+                "transformer-ref2va-comfy-int8"
+              ]
+            ],
+            [
+              "fp8",
+              [
+                "transformer-ref2va-comfy-fp8"
+              ]
+            ],
+            [
+              "bf16",
+              [
+                "transformer-ref2va-comfy-bf16"
+              ]
+            ]
+          ],
+          "parameters": [
+            "model_precision"
+          ]
+        }
+      },
+      "components": [
+        "vae",
+        "audio_vae",
+        "tokenizer",
+        "processor",
+        "text_encoder-config",
+        "scheduler",
+        "audio_scheduler",
+        "pipeline-index"
+      ],
+      "default_short_edge": 768,
+      "download_gb": 54.1,
+      "duration_seconds": [
+        5,
+        15
+      ],
+      "id": "minimax-h3-ref2va-pruned",
+      "license": "MiniMax-H3-Community-License",
+      "license_source": "https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/42ed227ee7df40d41602854ae760620d6eb651fe/LICENSE",
+      "memory": {
+        "resident": {
+          "ram_mib": 4096,
+          "vram_mib": 52119
+        },
+        "staged": {
+          "ram_mib": 4096,
+          "vram_mib": 27677
+        },
+        "streamed": {
+          "ram_mib": 18548,
+          "vram_mib": 8683
+        }
+      },
+      "memory_plans": [
+        "resident",
+        "staged",
+        "streamed"
+      ],
+      "pruned": true,
+      "source": "https://huggingface.co/MiniMaxAI/MiniMax-H3/tree/42ed227ee7df40d41602854ae760620d6eb651fe",
+      "status": "implemented",
+      "supported_modes": [
+        "reference_to_video"
+      ],
+      "video_fps": 24,
+      "workflow": "ref2va"
+    },
+    {
+      "adaln_curve": {
+        "grid": 1025,
+        "rank": 8
+      },
+      "audio_sample_rate": 32000,
+      "canvas_multiple": 32,
+      "capabilities": [
+        "text_to_video",
+        "first_frame_to_video",
+        "last_frame_to_video",
+        "first_last_frame_to_video",
+        "joint_audio_generation",
+        "style_lora"
+      ],
+      "commercial_use": true,
+      "component_options": {
+        "sampler_adapter": {
+          "choices": [
+            [
+              null,
+              []
+            ],
+            [
+              4,
+              [
+                "sampler_adapter-turbo-fl2va-4step"
+              ]
+            ],
+            [
+              8,
+              [
+                "sampler_adapter-turbo-fl2va-8step"
+              ]
+            ]
+          ],
+          "parameters": [
+            "turbo_steps"
+          ]
+        },
+        "text_encoder": {
+          "choices": [
+            [
+              "int8",
+              [
+                "text_encoder-comfy-int8"
+              ]
+            ],
+            [
+              "bf16",
+              [
+                "text_encoder-bf16"
+              ]
+            ],
+            [
+              "nvfp4",
+              [
+                "text_encoder-comfy-nvfp4"
+              ]
+            ]
+          ],
+          "parameters": [
+            "text_encoder_precision"
+          ]
+        },
+        "transformer": {
+          "choices": [
+            [
+              "w4a8",
+              [
+                "transformer-fl2va-sulphur3-w4a8"
+              ]
+            ],
+            [
+              "bf16",
+              [
+                "transformer-fl2va-sulphur3-bf16"
+              ]
+            ]
+          ],
+          "parameters": [
+            "model_precision"
+          ]
+        }
+      },
+      "components": [
+        "vae",
+        "audio_vae",
+        "tokenizer",
+        "processor",
+        "text_encoder-config",
+        "scheduler",
+        "audio_scheduler",
+        "pipeline-index"
+      ],
+      "default_short_edge": 768,
+      "download_gb": 49.5,
+      "duration_seconds": [
+        5,
+        15
+      ],
+      "id": "sulphur-3-fl2va",
+      "license": "MiniMax-H3-Community-License",
+      "license_source": "https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/42ed227ee7df40d41602854ae760620d6eb651fe/LICENSE",
+      "memory": {
+        "resident": {
+          "ram_mib": 4096,
+          "vram_mib": 47778
+        },
+        "staged": {
+          "ram_mib": 4096,
+          "vram_mib": 27677
+        },
+        "streamed": {
+          "ram_mib": 14528,
+          "vram_mib": 8683
+        }
+      },
+      "memory_plans": [
+        "resident",
+        "staged",
+        "streamed"
+      ],
+      "pruned": true,
+      "source": "https://huggingface.co/SulphurAI/Sulphur-3/tree/988224b9913740d60ee54b5a53c7a892467edc76",
+      "status": "implemented",
+      "supported_modes": [
+        "text_to_video",
+        "image_to_video",
+        "first_last_frame_to_video"
+      ],
+      "video_fps": 24,
+      "workflow": "fl2va"
+    }
+  ]
+}
