@@ -26,9 +26,8 @@ RUNTIME_LAUNCHERS=(
   loras loras
 )
 
-# diffusers MiniMax-H3 / Pika H3 Flex modular pipelines, comfy-kitchen quantized tiers, torchao
-# for locally built tiers and PEFT adapters. torchao ships compiled ops built against one torch
-# minor; keep this pair in step with the torchao pin in pyproject.toml (0.18.x <-> torch 2.13).
+# The deployment baseline pairs PyTorch 2.13.0 with torchao 0.18.x.
+# Validate the CUDA wheels and quantized video inference on the target GPU before changing it.
 MINIMAX_H3_TORCH_VERSION="2.13.0"
 MINIMAX_H3_TORCHVISION_VERSION="0.28.0"
 
@@ -43,7 +42,7 @@ runtime_install_dependencies() {
   installer_venv_pip install --upgrade pip wheel || return $?
   installer_venv_pip install --index-url "${MODOFORGE_PYTORCH_INDEX_BASE}/${CUDA_TAG}" \
     "torch==${MINIMAX_H3_TORCH_VERSION}" "torchvision==${MINIMAX_H3_TORCHVISION_VERSION}" || return $?
-  installer_venv_pip install "${PACKAGE_ROOT}[inference]" \
+  installer_venv_pip install "${RUNTIME_COMMON_ROOT}" "${PACKAGE_ROOT}[inference]" \
     "torch==${MINIMAX_H3_TORCH_VERSION}" "torchvision==${MINIMAX_H3_TORCHVISION_VERSION}" || return $?
 }
 
@@ -53,8 +52,10 @@ runtime_manifest_extra_json() {
 
 runtime_print_summary_extra() {
   echo "pull the default model with: ${BIN_DIR}/models-pull --kind video-generation --provider minimax-h3 --model minimax-h3-fl2va-pruned"
-  echo "add a Turbo adapter:         ${BIN_DIR}/models-pull --kind video-generation --provider minimax-h3 --model minimax-h3-fl2va-pruned --turbo-steps 4"
+  echo "add a Turbo adapter:         ${BIN_DIR}/models-pull --kind video-generation --provider minimax-h3 --model minimax-h3-fl2va-pruned --sampler-preset lightx2v-turbo-4step"
 }
 
-source "$(dirname "$0")/install-common.sh"
+RUNTIME_COMMON_ROOT="${MODOFORGE_RUNTIME_COMMON_ROOT:-$(dirname "$0")/../../../runtime-common}"
+RUNTIME_COMMON_ROOT="$(cd "${RUNTIME_COMMON_ROOT}" && pwd)"
+source "${RUNTIME_COMMON_ROOT}/scripts/install.sh"
 installer_main "$@"

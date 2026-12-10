@@ -30,21 +30,29 @@
     "supports_inference_steps": true,
     "supports_lora": true,
     "supports_negative_prompt": false,
-    "supports_seed": true,
-    "turbo_steps_fix_inference_steps": true
+    "supports_seed": true
   },
   "kind": "video-generation",
   "provider": "minimax-h3",
   "sampler": {
     "default_steps": 50,
     "kind": "euler",
+    "presets": [
+      "euler",
+      "lightx2v-turbo-4step",
+      "lightx2v-turbo-8step",
+      "pika-turbo-4step-full",
+      "pika-turbo-4step-lite",
+      "pika-turbo-8step-hd",
+      "pika-turbo-2step-draft",
+      "lightx2v-fusion-4step-full",
+      "lightx2v-fusion-4step-lite",
+      "lightx2v-fusion-8step-full",
+      "lightx2v-fusion-8step-lite"
+    ],
     "step_range": [
       1,
       100
-    ],
-    "turbo_steps": [
-      4,
-      8
     ]
   },
   "server": {
@@ -622,6 +630,7 @@
       "id": "sampler_adapter-turbo-fl2va-4step",
       "kind": "sampler_adapter",
       "license": "MiniMax-H3-Community-License",
+      "preset": "lightx2v-turbo-4step",
       "sigma_shift": {
         "audio": 3.0,
         "video": 6.0
@@ -648,6 +657,8 @@
       "id": "sampler_adapter-turbo-fl2va-8step",
       "kind": "sampler_adapter",
       "license": "MiniMax-H3-Community-License",
+      "preset": "lightx2v-turbo-8step",
+      "pruned": true,
       "sigma_shift": {
         "audio": 3.0,
         "video": 6.0
@@ -674,6 +685,8 @@
       "id": "sampler_adapter-turbo-fl2va-8step-adaln",
       "kind": "sampler_adapter",
       "license": "MiniMax-H3-Community-License",
+      "preset": "lightx2v-turbo-8step",
+      "pruned": false,
       "sigma_shift": {
         "audio": 3.0,
         "video": 12.0
@@ -700,6 +713,7 @@
       "id": "sampler_adapter-turbo-ref2va-4step",
       "kind": "sampler_adapter",
       "license": "MiniMax-H3-Community-License",
+      "preset": "lightx2v-turbo-4step",
       "sigma_shift": {
         "audio": 3.0,
         "video": 12.0
@@ -726,6 +740,7 @@
       "id": "sampler_adapter-turbo-ref2va-8step",
       "kind": "sampler_adapter",
       "license": "MiniMax-H3-Community-License",
+      "preset": "lightx2v-turbo-8step",
       "sigma_shift": {
         "audio": 3.0,
         "video": 12.0
@@ -742,6 +757,419 @@
             "minimax_h3_ref2v_turbo_8step_v1.1_768p_bf16.safetensors": "46c64fc94509489f18dd1f545172e30c8df7d4cc50a30e96744409b4288c937d"
           },
           "subfolder": ""
+        }
+      ],
+      "steps": 8,
+      "workflow": "ref2va"
+    },
+    {
+      "format": "comfy",
+      "id": "sampler_adapter-pika-turbo-2step-draft-ref2va",
+      "kind": "sampler_adapter",
+      "license": "MiniMax-H3-Community-License",
+      "preset": "pika-turbo-2step-draft",
+      "sigma_shift": {
+        "audio": 3.0,
+        "video": 12.0
+      },
+      "size_gb": 3.91,
+      "sources": [
+        {
+          "files": [
+            "pika_h3_flex_turbo_2step_draft_ref2va.safetensors"
+          ],
+          "repo": "Pika-Labs/Pika-H3-Flex-Turbo-LoRA",
+          "revision": "dcacd93a50f714ba1cd61c7ca2cc5f65e9a1ec60",
+          "sha256": {
+            "pika_h3_flex_turbo_2step_draft_ref2va.safetensors": "2b492374a8407afa95f3cdff92e8b8ccd1fff7139ac13ffd6a987d33cd81e341"
+          },
+          "subfolder": ""
+        }
+      ],
+      "steps": 2,
+      "workflow": "ref2va"
+    },
+    {
+      "format": "comfy",
+      "id": "sampler_adapter-pika-turbo-4step-full-fl2va",
+      "kind": "sampler_adapter",
+      "license": "MiniMax-H3-Community-License",
+      "preset": "pika-turbo-4step-full",
+      "sigma_shift": {
+        "audio": 3.0,
+        "video": 6.0
+      },
+      "size_gb": 3.91,
+      "sources": [
+        {
+          "files": [
+            "pika_h3_flex_turbo_4step_fl2va.safetensors"
+          ],
+          "repo": "Pika-Labs/Pika-H3-Flex-Turbo-LoRA",
+          "revision": "dcacd93a50f714ba1cd61c7ca2cc5f65e9a1ec60",
+          "sha256": {
+            "pika_h3_flex_turbo_4step_fl2va.safetensors": "8b0b5d2c53e435e637ed80afeff540135b90603ae53906f6aa8e66066776179d"
+          },
+          "subfolder": ""
+        }
+      ],
+      "steps": 4,
+      "workflow": "fl2va"
+    },
+    {
+      "format": "comfy",
+      "id": "sampler_adapter-pika-turbo-4step-lite-fl2va",
+      "kind": "sampler_adapter",
+      "license": "MiniMax-H3-Community-License",
+      "preset": "pika-turbo-4step-lite",
+      "sigma_shift": {
+        "audio": 3.0,
+        "video": 6.0
+      },
+      "size_gb": 0.31,
+      "sources": [
+        {
+          "files": [
+            "pika_h3_flex_turbo_4step_fl2va_lite_r32.safetensors"
+          ],
+          "repo": "Pika-Labs/Pika-H3-Flex-Turbo-LoRA",
+          "revision": "dcacd93a50f714ba1cd61c7ca2cc5f65e9a1ec60",
+          "sha256": {
+            "pika_h3_flex_turbo_4step_fl2va_lite_r32.safetensors": "7c60a2ff31f7f56c1f59020c2441fa0532c7b3fd8a510fbd0f806327021f5367"
+          },
+          "subfolder": ""
+        }
+      ],
+      "steps": 4,
+      "workflow": "fl2va"
+    },
+    {
+      "format": "comfy",
+      "id": "sampler_adapter-pika-turbo-4step-full-ref2va",
+      "kind": "sampler_adapter",
+      "license": "MiniMax-H3-Community-License",
+      "preset": "pika-turbo-4step-full",
+      "sigma_shift": {
+        "audio": 3.0,
+        "video": 12.0
+      },
+      "size_gb": 3.91,
+      "sources": [
+        {
+          "files": [
+            "pika_h3_flex_turbo_4step_ref2va.safetensors"
+          ],
+          "repo": "Pika-Labs/Pika-H3-Flex-Turbo-LoRA",
+          "revision": "dcacd93a50f714ba1cd61c7ca2cc5f65e9a1ec60",
+          "sha256": {
+            "pika_h3_flex_turbo_4step_ref2va.safetensors": "7f4ddf47ab9966059d9d3f886603f00ee44c0e309e71edf585ac7cbc33af2ee5"
+          },
+          "subfolder": ""
+        }
+      ],
+      "steps": 4,
+      "workflow": "ref2va"
+    },
+    {
+      "format": "comfy",
+      "id": "sampler_adapter-pika-turbo-4step-lite-ref2va",
+      "kind": "sampler_adapter",
+      "license": "MiniMax-H3-Community-License",
+      "preset": "pika-turbo-4step-lite",
+      "sigma_shift": {
+        "audio": 3.0,
+        "video": 12.0
+      },
+      "size_gb": 0.31,
+      "sources": [
+        {
+          "files": [
+            "pika_h3_flex_turbo_4step_ref2va_lite_r32.safetensors"
+          ],
+          "repo": "Pika-Labs/Pika-H3-Flex-Turbo-LoRA",
+          "revision": "dcacd93a50f714ba1cd61c7ca2cc5f65e9a1ec60",
+          "sha256": {
+            "pika_h3_flex_turbo_4step_ref2va_lite_r32.safetensors": "c9482ccfffd2580b57a0b994035a94379afa97bc97dc0b05b5753e8ab906b9bd"
+          },
+          "subfolder": ""
+        }
+      ],
+      "steps": 4,
+      "workflow": "ref2va"
+    },
+    {
+      "format": "comfy",
+      "id": "sampler_adapter-pika-turbo-8step-hd-fl2va",
+      "kind": "sampler_adapter",
+      "license": "MiniMax-H3-Community-License",
+      "preset": "pika-turbo-8step-hd",
+      "sigma_shift": {
+        "audio": 3.0,
+        "video": 6.0
+      },
+      "size_gb": 3.91,
+      "sources": [
+        {
+          "files": [
+            "pika_h3_flex_turbo_8step_hd_fl2va.safetensors"
+          ],
+          "repo": "Pika-Labs/Pika-H3-Flex-Turbo-LoRA",
+          "revision": "dcacd93a50f714ba1cd61c7ca2cc5f65e9a1ec60",
+          "sha256": {
+            "pika_h3_flex_turbo_8step_hd_fl2va.safetensors": "32b768283ff3e0e1a195dca6537774e71f7cc376ef7116962f40b7a7af2d2ce2"
+          },
+          "subfolder": ""
+        }
+      ],
+      "steps": 8,
+      "workflow": "fl2va"
+    },
+    {
+      "format": "comfy",
+      "id": "sampler_adapter-pika-turbo-8step-hd-ref2va",
+      "kind": "sampler_adapter",
+      "license": "MiniMax-H3-Community-License",
+      "preset": "pika-turbo-8step-hd",
+      "sigma_shift": {
+        "audio": 3.0,
+        "video": 12.0
+      },
+      "size_gb": 3.91,
+      "sources": [
+        {
+          "files": [
+            "pika_h3_flex_turbo_8step_hd_ref2va.safetensors"
+          ],
+          "repo": "Pika-Labs/Pika-H3-Flex-Turbo-LoRA",
+          "revision": "dcacd93a50f714ba1cd61c7ca2cc5f65e9a1ec60",
+          "sha256": {
+            "pika_h3_flex_turbo_8step_hd_ref2va.safetensors": "dfe46d972408d1094053ff1f30c720bf16176ec334962009767ab0fff29e6de2"
+          },
+          "subfolder": ""
+        }
+      ],
+      "steps": 8,
+      "workflow": "ref2va"
+    },
+    {
+      "format": "peft",
+      "id": "sampler_adapter-lightx2v-fusion-4step-full-ref2va",
+      "kind": "sampler_adapter",
+      "license": "MiniMax-H3-Community-License",
+      "preset": "lightx2v-fusion-4step-full",
+      "pruned": false,
+      "sigma_shift": {
+        "audio": 3.0,
+        "video": 12.0
+      },
+      "size_gb": 3.78,
+      "sources": [
+        {
+          "files": [
+            "minimax_h3_ref2v_turbo_fusion_4step_v1.0.safetensors"
+          ],
+          "repo": "lightx2v/Minimax-H3-Turbo-Fusion",
+          "revision": "660ce29d8082a504bc14bf6b7299e60441c05633",
+          "sha256": {
+            "minimax_h3_ref2v_turbo_fusion_4step_v1.0.safetensors": "7b17448dfa7645bac7d0cc4048019e0be9b39c5a687cc91a02db680dc9d99018"
+          },
+          "subfolder": ""
+        }
+      ],
+      "steps": 4,
+      "workflow": "ref2va"
+    },
+    {
+      "format": "peft",
+      "id": "sampler_adapter-lightx2v-fusion-4step-lite-ref2va",
+      "kind": "sampler_adapter",
+      "license": "MiniMax-H3-Community-License",
+      "preset": "lightx2v-fusion-4step-lite",
+      "pruned": false,
+      "sigma_shift": {
+        "audio": 3.0,
+        "video": 12.0
+      },
+      "size_gb": 0.67,
+      "sources": [
+        {
+          "files": [
+            "minimax_h3_ref2v_turbo_fusion_4step_v1.0_lite_r32.safetensors"
+          ],
+          "repo": "lightx2v/Minimax-H3-Turbo-Fusion",
+          "revision": "660ce29d8082a504bc14bf6b7299e60441c05633",
+          "sha256": {
+            "minimax_h3_ref2v_turbo_fusion_4step_v1.0_lite_r32.safetensors": "a6000c4dcf11fd691fcb139f3b7b85bec6c972579829140413ed8c7fd850bfad"
+          },
+          "subfolder": ""
+        }
+      ],
+      "steps": 4,
+      "workflow": "ref2va"
+    },
+    {
+      "format": "peft",
+      "id": "sampler_adapter-lightx2v-fusion-8step-full-ref2va",
+      "kind": "sampler_adapter",
+      "license": "MiniMax-H3-Community-License",
+      "preset": "lightx2v-fusion-8step-full",
+      "pruned": false,
+      "sigma_shift": {
+        "audio": 3.0,
+        "video": 12.0
+      },
+      "size_gb": 3.78,
+      "sources": [
+        {
+          "files": [
+            "minimax_h3_ref2v_turbo_fusion_8step_v1.0.safetensors"
+          ],
+          "repo": "lightx2v/Minimax-H3-Turbo-Fusion",
+          "revision": "660ce29d8082a504bc14bf6b7299e60441c05633",
+          "sha256": {
+            "minimax_h3_ref2v_turbo_fusion_8step_v1.0.safetensors": "d199f017c340e78c11ad5c1d089e0c12d9216832279794bbb284a9c12d318e15"
+          },
+          "subfolder": ""
+        }
+      ],
+      "steps": 8,
+      "workflow": "ref2va"
+    },
+    {
+      "format": "peft",
+      "id": "sampler_adapter-lightx2v-fusion-8step-lite-ref2va",
+      "kind": "sampler_adapter",
+      "license": "MiniMax-H3-Community-License",
+      "preset": "lightx2v-fusion-8step-lite",
+      "pruned": false,
+      "sigma_shift": {
+        "audio": 3.0,
+        "video": 12.0
+      },
+      "size_gb": 0.67,
+      "sources": [
+        {
+          "files": [
+            "minimax_h3_ref2v_turbo_fusion_8step_v1.0_lite_r32.safetensors"
+          ],
+          "repo": "lightx2v/Minimax-H3-Turbo-Fusion",
+          "revision": "660ce29d8082a504bc14bf6b7299e60441c05633",
+          "sha256": {
+            "minimax_h3_ref2v_turbo_fusion_8step_v1.0_lite_r32.safetensors": "e3f198fca517b61440db6c5ce4f2c3f943132787cfd2125188c152cfc02b0b92"
+          },
+          "subfolder": ""
+        }
+      ],
+      "steps": 8,
+      "workflow": "ref2va"
+    },
+    {
+      "format": "comfy",
+      "id": "sampler_adapter-lightx2v-fusion-4step-lite-ref2va-pruned",
+      "kind": "sampler_adapter",
+      "license": "MiniMax-H3-Community-License",
+      "preset": "lightx2v-fusion-4step-lite",
+      "pruned": true,
+      "sigma_shift": {
+        "audio": 3.0,
+        "video": 12.0
+      },
+      "size_gb": 0.82,
+      "sources": [
+        {
+          "files": [
+            "minimax_h3_ref2v_turbo_fusion_4step_v1.0_lite_r32_pruned_comfyui.safetensors"
+          ],
+          "repo": "lightx2v/Minimax-H3-Turbo-Fusion",
+          "revision": "660ce29d8082a504bc14bf6b7299e60441c05633",
+          "sha256": {
+            "minimax_h3_ref2v_turbo_fusion_4step_v1.0_lite_r32_pruned_comfyui.safetensors": "fc088567ba9452137a3d91007b92aa2e045bfe79325f881f8da50d74a620df81"
+          },
+          "subfolder": "pruned"
+        }
+      ],
+      "steps": 4,
+      "workflow": "ref2va"
+    },
+    {
+      "format": "comfy",
+      "id": "sampler_adapter-lightx2v-fusion-4step-full-ref2va-pruned",
+      "kind": "sampler_adapter",
+      "license": "MiniMax-H3-Community-License",
+      "preset": "lightx2v-fusion-4step-full",
+      "pruned": true,
+      "sigma_shift": {
+        "audio": 3.0,
+        "video": 12.0
+      },
+      "size_gb": 5.22,
+      "sources": [
+        {
+          "files": [
+            "minimax_h3_ref2v_turbo_fusion_4step_v1.0_pruned_comfyui.safetensors"
+          ],
+          "repo": "lightx2v/Minimax-H3-Turbo-Fusion",
+          "revision": "660ce29d8082a504bc14bf6b7299e60441c05633",
+          "sha256": {
+            "minimax_h3_ref2v_turbo_fusion_4step_v1.0_pruned_comfyui.safetensors": "86449d1d3604d6e0562bdf059b9225ca0bb07b69ca1f595e86f72647e51860cc"
+          },
+          "subfolder": "pruned"
+        }
+      ],
+      "steps": 4,
+      "workflow": "ref2va"
+    },
+    {
+      "format": "comfy",
+      "id": "sampler_adapter-lightx2v-fusion-8step-lite-ref2va-pruned",
+      "kind": "sampler_adapter",
+      "license": "MiniMax-H3-Community-License",
+      "preset": "lightx2v-fusion-8step-lite",
+      "pruned": true,
+      "sigma_shift": {
+        "audio": 3.0,
+        "video": 12.0
+      },
+      "size_gb": 0.82,
+      "sources": [
+        {
+          "files": [
+            "minimax_h3_ref2v_turbo_fusion_8step_v1.0_lite_r32_pruned_comfyui.safetensors"
+          ],
+          "repo": "lightx2v/Minimax-H3-Turbo-Fusion",
+          "revision": "660ce29d8082a504bc14bf6b7299e60441c05633",
+          "sha256": {
+            "minimax_h3_ref2v_turbo_fusion_8step_v1.0_lite_r32_pruned_comfyui.safetensors": "425d1c1c105effdb04c360a235710d36e6cf0680b51d40c132d48f8ad422ef72"
+          },
+          "subfolder": "pruned"
+        }
+      ],
+      "steps": 8,
+      "workflow": "ref2va"
+    },
+    {
+      "format": "comfy",
+      "id": "sampler_adapter-lightx2v-fusion-8step-full-ref2va-pruned",
+      "kind": "sampler_adapter",
+      "license": "MiniMax-H3-Community-License",
+      "preset": "lightx2v-fusion-8step-full",
+      "pruned": true,
+      "sigma_shift": {
+        "audio": 3.0,
+        "video": 12.0
+      },
+      "size_gb": 5.22,
+      "sources": [
+        {
+          "files": [
+            "minimax_h3_ref2v_turbo_fusion_8step_v1.0_pruned_comfyui.safetensors"
+          ],
+          "repo": "lightx2v/Minimax-H3-Turbo-Fusion",
+          "revision": "660ce29d8082a504bc14bf6b7299e60441c05633",
+          "sha256": {
+            "minimax_h3_ref2v_turbo_fusion_8step_v1.0_pruned_comfyui.safetensors": "8208de8caabf9f26d3b29f5897afc747a8c817ddf2c1ac43dab865d3c8ca5fb7"
+          },
+          "subfolder": "pruned"
         }
       ],
       "steps": 8,
@@ -919,24 +1347,42 @@
         "sampler_adapter": {
           "choices": [
             [
-              null,
+              "euler",
               []
             ],
             [
-              4,
+              "lightx2v-turbo-4step",
               [
                 "sampler_adapter-turbo-fl2va-4step"
               ]
             ],
             [
-              8,
+              "lightx2v-turbo-8step",
               [
                 "sampler_adapter-turbo-fl2va-8step-adaln"
+              ]
+            ],
+            [
+              "pika-turbo-4step-full",
+              [
+                "sampler_adapter-pika-turbo-4step-full-fl2va"
+              ]
+            ],
+            [
+              "pika-turbo-4step-lite",
+              [
+                "sampler_adapter-pika-turbo-4step-lite-fl2va"
+              ]
+            ],
+            [
+              "pika-turbo-8step-hd",
+              [
+                "sampler_adapter-pika-turbo-8step-hd-fl2va"
               ]
             ]
           ],
           "parameters": [
-            "turbo_steps"
+            "sampler_preset"
           ]
         },
         "text_encoder": {
@@ -1047,24 +1493,42 @@
         "sampler_adapter": {
           "choices": [
             [
-              null,
+              "euler",
               []
             ],
             [
-              4,
+              "lightx2v-turbo-4step",
               [
                 "sampler_adapter-turbo-fl2va-4step"
               ]
             ],
             [
-              8,
+              "lightx2v-turbo-8step",
               [
                 "sampler_adapter-turbo-fl2va-8step"
+              ]
+            ],
+            [
+              "pika-turbo-4step-full",
+              [
+                "sampler_adapter-pika-turbo-4step-full-fl2va"
+              ]
+            ],
+            [
+              "pika-turbo-4step-lite",
+              [
+                "sampler_adapter-pika-turbo-4step-lite-fl2va"
+              ]
+            ],
+            [
+              "pika-turbo-8step-hd",
+              [
+                "sampler_adapter-pika-turbo-8step-hd-fl2va"
               ]
             ]
           ],
           "parameters": [
-            "turbo_steps"
+            "sampler_preset"
           ]
         },
         "text_encoder": {
@@ -1190,24 +1654,72 @@
         "sampler_adapter": {
           "choices": [
             [
-              null,
+              "euler",
               []
             ],
             [
-              4,
+              "lightx2v-turbo-4step",
               [
                 "sampler_adapter-turbo-ref2va-4step"
               ]
             ],
             [
-              8,
+              "lightx2v-turbo-8step",
               [
                 "sampler_adapter-turbo-ref2va-8step"
+              ]
+            ],
+            [
+              "pika-turbo-2step-draft",
+              [
+                "sampler_adapter-pika-turbo-2step-draft-ref2va"
+              ]
+            ],
+            [
+              "pika-turbo-4step-full",
+              [
+                "sampler_adapter-pika-turbo-4step-full-ref2va"
+              ]
+            ],
+            [
+              "pika-turbo-4step-lite",
+              [
+                "sampler_adapter-pika-turbo-4step-lite-ref2va"
+              ]
+            ],
+            [
+              "pika-turbo-8step-hd",
+              [
+                "sampler_adapter-pika-turbo-8step-hd-ref2va"
+              ]
+            ],
+            [
+              "lightx2v-fusion-4step-full",
+              [
+                "sampler_adapter-lightx2v-fusion-4step-full-ref2va"
+              ]
+            ],
+            [
+              "lightx2v-fusion-4step-lite",
+              [
+                "sampler_adapter-lightx2v-fusion-4step-lite-ref2va"
+              ]
+            ],
+            [
+              "lightx2v-fusion-8step-full",
+              [
+                "sampler_adapter-lightx2v-fusion-8step-full-ref2va"
+              ]
+            ],
+            [
+              "lightx2v-fusion-8step-lite",
+              [
+                "sampler_adapter-lightx2v-fusion-8step-lite-ref2va"
               ]
             ]
           ],
           "parameters": [
-            "turbo_steps"
+            "sampler_preset"
           ]
         },
         "text_encoder": {
@@ -1316,24 +1828,72 @@
         "sampler_adapter": {
           "choices": [
             [
-              null,
+              "euler",
               []
             ],
             [
-              4,
+              "lightx2v-turbo-4step",
               [
                 "sampler_adapter-turbo-ref2va-4step"
               ]
             ],
             [
-              8,
+              "lightx2v-turbo-8step",
               [
                 "sampler_adapter-turbo-ref2va-8step"
+              ]
+            ],
+            [
+              "pika-turbo-2step-draft",
+              [
+                "sampler_adapter-pika-turbo-2step-draft-ref2va"
+              ]
+            ],
+            [
+              "pika-turbo-4step-full",
+              [
+                "sampler_adapter-pika-turbo-4step-full-ref2va"
+              ]
+            ],
+            [
+              "pika-turbo-4step-lite",
+              [
+                "sampler_adapter-pika-turbo-4step-lite-ref2va"
+              ]
+            ],
+            [
+              "pika-turbo-8step-hd",
+              [
+                "sampler_adapter-pika-turbo-8step-hd-ref2va"
+              ]
+            ],
+            [
+              "lightx2v-fusion-4step-lite",
+              [
+                "sampler_adapter-lightx2v-fusion-4step-lite-ref2va-pruned"
+              ]
+            ],
+            [
+              "lightx2v-fusion-4step-full",
+              [
+                "sampler_adapter-lightx2v-fusion-4step-full-ref2va-pruned"
+              ]
+            ],
+            [
+              "lightx2v-fusion-8step-lite",
+              [
+                "sampler_adapter-lightx2v-fusion-8step-lite-ref2va-pruned"
+              ]
+            ],
+            [
+              "lightx2v-fusion-8step-full",
+              [
+                "sampler_adapter-lightx2v-fusion-8step-full-ref2va-pruned"
               ]
             ]
           ],
           "parameters": [
-            "turbo_steps"
+            "sampler_preset"
           ]
         },
         "text_encoder": {
@@ -1460,24 +2020,42 @@
         "sampler_adapter": {
           "choices": [
             [
-              null,
+              "euler",
               []
             ],
             [
-              4,
+              "lightx2v-turbo-4step",
               [
                 "sampler_adapter-turbo-fl2va-4step"
               ]
             ],
             [
-              8,
+              "lightx2v-turbo-8step",
               [
                 "sampler_adapter-turbo-fl2va-8step"
+              ]
+            ],
+            [
+              "pika-turbo-4step-full",
+              [
+                "sampler_adapter-pika-turbo-4step-full-fl2va"
+              ]
+            ],
+            [
+              "pika-turbo-4step-lite",
+              [
+                "sampler_adapter-pika-turbo-4step-lite-fl2va"
+              ]
+            ],
+            [
+              "pika-turbo-8step-hd",
+              [
+                "sampler_adapter-pika-turbo-8step-hd-fl2va"
               ]
             ]
           ],
           "parameters": [
-            "turbo_steps"
+            "sampler_preset"
           ]
         },
         "text_encoder": {

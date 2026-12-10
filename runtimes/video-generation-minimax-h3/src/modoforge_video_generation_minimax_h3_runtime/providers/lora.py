@@ -30,6 +30,7 @@ from modoforge_video_generation_minimax_h3_runtime.manifest import (
     WORKFLOWS,
     loras_dir,
 )
+from modoforge_video_generation_minimax_h3_runtime.providers.weights import translate_transformer
 from modoforge_video_generation_minimax_h3_runtime.runtime import RUNTIME
 
 TARGET_ATTENTION = "attention"
@@ -41,16 +42,6 @@ TARGET_OTHER = "other"
 DIFFUSERS_PREFIX = "transformer."
 COMFY_PREFIX = "diffusion_model."
 
-# Comfy module -> diffusers module(s). Verified against lightx2v's comfyui export metadata:
-# qkv is "block diagonal B; concat A", fc1 holds SwiGLU rows as [gate;value] where diffusers
-# ff.net.0.proj holds [value;gate].
-COMFY_BLOCK_MODULES = {
-    "attn.qkv_proj": ("attn.to_q", "attn.to_k", "attn.to_v"),
-    "attn.out_proj": ("attn.to_out.0",),
-    "mlp.fc1": ("ff.net.0.proj",),
-    "mlp.fc2": ("ff.net.2",),
-}
-COMFY_SWIGLU_MODULE = "mlp.fc1"
 COMFY_BLOCK_PATTERN = re.compile(r"^diffusion_model\.(?P<refiner>token_refiner\.)?blocks\.(?P<block>\d+)\.(?P<module>.+)$")
 DIFFUSERS_BLOCK_PATTERN = re.compile(
     r"^(?:transformer\.)?(?:transformer_blocks|token_refiner\.refiner_blocks)\.(?P<block>\d+)\.(?P<module>.+)$"
@@ -188,7 +179,7 @@ def normalize_state_dict(state: Mapping[str, Any], metadata: Mapping[str, str]) 
     Native PEFT dumps (Turbo, Pika) lose their ``.default`` adapter segment and gain the
     ``transformer.`` prefix; a metadata ``alpha`` (Turbo ships 8 at rank 128) is folded so
     the loader's implicit ``alpha == rank`` scale is exact. Comfy dumps are remapped per
-    :data:`COMFY_BLOCK_MODULES` with their ``.alpha`` scalars folded the same way.
+    the transformer key mapping, folding their per-module alpha scalars the same way.
     Works on any array type supporting ``shape``, slicing, fancy row indexing and ``*``.
     """
     keys = tuple(state)
@@ -208,6 +199,8 @@ def _normalize_peft(state: Mapping[str, Any], metadata: Mapping[str, str]) -> di
     alpha = float(metadata["alpha"]) if metadata.get("alpha") else None
     normalized: dict[str, Any] = {}
     for module, parts in modules.items():
+        if "diff_b" in parts:
+            raise InvalidArgumentError("diff_b requires a pruned Comfy adapter", reason="lora_bias_invalid")
         name = module[len(DIFFUSERS_PREFIX):] if module.startswith(DIFFUSERS_PREFIX) else module
         lora_a, lora_b = parts["A"], parts["B"]
         scale = alpha / lora_a.shape[0] if alpha is not None else 1.0
@@ -222,22 +215,32 @@ def _normalize_comfy(state: Mapping[str, Any]) -> dict[str, Any]:
     normalized: dict[str, Any] = {}
     unknown: list[str] = []
     for module, parts in _group_modules(state).items():
-        match = COMFY_BLOCK_PATTERN.match(module)
-        targets = COMFY_BLOCK_MODULES.get(match.group("module")) if match else None
-        if match is None or targets is None:
+        name = module.removeprefix(COMFY_PREFIX)
+        targets = translate_transformer(name)
+        if not targets:
             unknown.append(module)
             continue
-        comfy_name = match.group("module")
-        stack = "token_refiner.refiner_blocks" if match.group("refiner") else "transformer_blocks"
-        prefix = f"{DIFFUSERS_PREFIX}{stack}.{match.group('block')}."
         lora_a, lora_b = parts["A"], parts["B"]
         scale = float(parts["alpha"]) / lora_a.shape[0] if parts.get("alpha") is not None else 1.0
-        if comfy_name == COMFY_SWIGLU_MODULE:
+        if name.endswith(".mlp.fc1"):
             half = lora_b.shape[0] // 2
             lora_b = lora_b[list(range(half, 2 * half)) + list(range(half))]
         for target, (target_a, target_b) in zip(targets, _split_fused(lora_a, lora_b, len(targets), module)):
-            normalized[f"{prefix}{target}.lora_A.weight"] = target_a
-            normalized[f"{prefix}{target}.lora_B.weight"] = target_b * scale if scale != 1.0 else target_b
+            prefix = f"{DIFFUSERS_PREFIX}{target}"
+            normalized[f"{prefix}.lora_A.weight"] = target_a
+            normalized[f"{prefix}.lora_B.weight"] = target_b * scale if scale != 1.0 else target_b
+        if "diff_b" in parts:
+            delta = parts["diff_b"]
+            if not name.endswith(".adaln_proj.linear") or delta.shape != (lora_b.shape[0],):
+                raise InvalidArgumentError(f"invalid bias delta for {module!r}", reason="lora_bias_invalid")
+            # The pruned export already folded alpha/rank into its affine offset.
+            normalized[f"{DIFFUSERS_PREFIX}{targets[0]}.lora_B.bias"] = delta
+    if any(key.endswith(".bias") for key in normalized):
+        # PEFT enables LoRA bias for the entire adapter, including unbiased attention and MLP targets.
+        for key, value in list(normalized.items()):
+            bias = key.removesuffix(".weight") + ".bias"
+            if key.endswith(".lora_B.weight") and bias not in normalized:
+                normalized[bias] = value.new_zeros(value.shape[0])
     if unknown:
         raise InvalidArgumentError(
             f"LoRA has {len(unknown)} modules this runtime cannot map: {sorted(unknown)[:5]}",
@@ -287,7 +290,7 @@ def _group_modules(state: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
         if module is None:
             unknown.append(key)
             continue
-        slot = "A" if suffix in _DOWN_SUFFIXES else "B" if suffix in _UP_SUFFIXES else "alpha"
+        slot = "A" if suffix in _DOWN_SUFFIXES else "B" if suffix in _UP_SUFFIXES else suffix[1:]
         modules.setdefault(module, {})[slot] = tensor
     if unknown:
         raise InvalidArgumentError(
@@ -303,14 +306,14 @@ def _group_modules(state: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
 
 
 def _split_lora_key(key: str) -> tuple[str | None, str]:
-    for suffix in _DOWN_SUFFIXES + _UP_SUFFIXES + (".alpha",):
+    for suffix in _DOWN_SUFFIXES + _UP_SUFFIXES + (".alpha", ".diff_b"):
         if key.endswith(suffix):
             return key[: -len(suffix)], suffix
     return None, ""
 
 
 __all__ = [
-    "COMFY_BLOCK_MODULES", "LoraSelection", "TARGET_ADALN", "TARGET_ATTENTION", "TARGET_MLP",
+    "LoraSelection", "TARGET_ADALN", "TARGET_ATTENTION", "TARGET_MLP",
     "TARGET_OTHER", "TARGET_TIME_EMBEDDER", "analyze_lora", "check_model_compatibility",
     "classify_target", "lora_catalog", "normalize_state_dict", "parse_lora_selection",
     "parse_lora_selections",

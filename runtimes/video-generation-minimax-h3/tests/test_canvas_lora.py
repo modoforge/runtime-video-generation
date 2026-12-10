@@ -240,3 +240,37 @@ def test_model_compatibility_rules() -> None:
         lora.check_model_compatibility(record=record, analysis={"targets": ["attention", target]}, workflow="fl2va", pruned=False)
     with pytest.raises(InvalidArgumentError):
         lora.check_model_compatibility(record=record, analysis={"targets": ["other"]}, workflow="fl2va", pruned=False)
+
+
+def test_pruned_fusion_bias_survives_diffusers_adapter_loading() -> None:
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("diffusers")
+    pytest.importorskip("peft")
+    from modoforge_video_generation_minimax_h3_runtime.providers.curve_transformer import curve_transformer_class
+
+    transformer = curve_transformer_class()(
+        hidden_size=16, num_attention_heads=2, attention_head_dim=8, num_layers=1, num_refiner_layers=1,
+        ffn_dim=32, time_embed_dim=8, adaln_curve={"rank": 2, "grid": 5}, stack_dtype=torch.float32,
+    )
+    inputs = torch.tensor([[0.5, -1.5]])
+    state = {}
+    expected = {}
+    for source, target in (
+        ("blocks.0.adaln_proj.linear", "transformer_blocks.0.adaln_proj.linear"),
+        ("final_layer.adaln_proj.linear", "norm_out.linear"),
+        ("blocks.0.attn.out_proj", "transformer_blocks.0.attn.to_out.0"),
+    ):
+        linear = transformer.get_submodule(target)
+        x = inputs.repeat(1, linear.in_features // 2)
+        prefix = f"diffusion_model.{source}."
+        a = state[prefix + "lora_A.weight"] = torch.ones(2, linear.in_features)
+        b = state[prefix + "lora_B.weight"] = torch.ones(linear.out_features, 2, dtype=torch.bfloat16)
+        state[prefix + "alpha"] = torch.tensor(1.0)
+        output = linear(x) + 0.5 * (x @ a.T @ b.float().T)
+        if "adaln" in source:
+            delta = state[prefix + "diff_b"] = torch.linspace(-2, 2, linear.out_features)
+            output = output + delta
+        expected[target] = x, output
+    transformer.load_lora_adapter(lora.normalize_state_dict(state, {}), adapter_name="fusion", low_cpu_mem_usage=True)
+    for target, (x, output) in expected.items():
+        torch.testing.assert_close(transformer.get_submodule(target)(x), output)

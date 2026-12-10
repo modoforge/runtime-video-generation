@@ -75,7 +75,7 @@ def bind(label: str) -> Any | None:
 def measure(model: str, device: str) -> PhasePeaks:
     # Activations do not depend on the step count, so the check requests run on the 4-step Turbo adapter.
     engine = get_h3_provider(PROVIDER_BASE).create_engine(
-        model=model, component_options={"turbo_steps": 4}, device=device, memory_plan="auto", attention_backend="sdpa",
+        model=model, component_options={"sampler_preset": "lightx2v-turbo-4step"}, device=device, memory_plan="auto", attention_backend="sdpa",
     )
     try:
         engine.preload()

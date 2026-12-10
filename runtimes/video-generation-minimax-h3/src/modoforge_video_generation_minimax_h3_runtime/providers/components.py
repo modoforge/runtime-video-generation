@@ -12,6 +12,7 @@ needs it, so the device holds one phase at a time unless it has room for more.
 
 from __future__ import annotations
 
+import hashlib
 import importlib
 import os
 import tempfile
@@ -194,7 +195,15 @@ class H3ComponentStore:
         self._apply_adapter_weights()
 
     def _load_adapter(self, name: str, path: Path, weight: float) -> None:
-        state_dict = normalize_state_dict(*self._load_state_dict(path))
+        state, metadata = self._load_state_dict(path)
+        if expected := metadata.get("pruned_table_sha256"):
+            files = self.transformer.block_streamer.files
+            if "adaln_t_table" not in files.header or hashlib.sha256(
+                files.get_tensor("adaln_t_table").float().numpy().tobytes()
+            ).hexdigest() != expected:
+                raise InvalidArgumentError(f"{path.name} requires a matching AdaLN curve", reason="lora_curve_mismatch")
+        state_dict = normalize_state_dict(state, metadata)
+        del state
         # Adapters live on the shared transformer; loading through any one pipeline is enough.
         pipeline = next(iter(self.pipelines.values()))
         try:
@@ -220,7 +229,7 @@ class H3ComponentStore:
         }
         if request.canvas is not None:
             kwargs["height"], kwargs["width"] = request.canvas
-        if request.num_inference_steps is not None:
+        if self.collection != PIKA_COLLECTION:
             # The scheduler counts sigma grid points, terminal zero included: N model evaluations take N + 1.
             kwargs["num_inference_steps"] = request.num_inference_steps + 1
         generator = torch.Generator(device="cpu")

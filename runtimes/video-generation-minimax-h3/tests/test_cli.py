@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path, PurePosixPath
@@ -94,24 +95,24 @@ def test_runtime_and_cli_use_canonical_architecture() -> None:
     # The model is left to the provider and the component options to the model's tables.
     assert server_args.model is None and server_args.memory_plan == "auto"
     assert {getattr(server_args, key) for key in manifest.COMPONENT_OPTION_KEYS} == {None}
-    assert parser.parse_args([*SERVER_ARGS, "--turbo-steps", "8", "--lora", "a:0.5"]).turbo_steps == 8
+    assert parser.parse_args([*SERVER_ARGS, "--sampler-preset", "lightx2v-turbo-8step", "--lora", "a:0.5"]).sampler_preset == "lightx2v-turbo-8step"
     with pytest.raises(SystemExit):
         parser.parse_args([*SERVER_ARGS, "--prompt", "p"])
     generate = ["generate", "--prompt", "p", "--output", "/tmp/o.mp4"]
     generate_args = parser.parse_args([
         *generate, "--lora", "fal-realism-people:0.8", "--reference", "image:/tmp/a.png", "--duration", "6",
         "--model", "minimax-h3-ref2va-pruned", "--model-precision", "fp8", "--text-encoder-precision", "nvfp4",
-        "--turbo-steps", "4",
+        "--sampler-preset", "lightx2v-turbo-4step",
     ])
     assert generate_args.lora == ["fal-realism-people:0.8"]
     assert generate_args.reference == ["image:/tmp/a.png"]
     assert generate_args.num_inference_steps is None and generate_args.duration == 6.0
-    assert (generate_args.model_precision, generate_args.text_encoder_precision, generate_args.turbo_steps) == ("fp8", "nvfp4", 4)
+    assert (generate_args.model_precision, generate_args.text_encoder_precision, generate_args.sampler_preset) == ("fp8", "nvfp4", "lightx2v-turbo-4step")
     assert parser.parse_args([*generate, "--model", "sulphur-3-fl2va", "--model-precision", "w4a8"]).model_precision == "w4a8"
     with pytest.raises(SystemExit):
         parser.parse_args(["generate", "--output", "/tmp/o.mp4"])
     for flag, value in (
-        ("--turbo-steps", "6"), ("--model-precision", "nvfp4"), ("--model", "minimax-h3-fl2va-pruned-w6a8"),
+        ("--sampler-preset", "6"), ("--model-precision", "nvfp4"), ("--model", "minimax-h3-fl2va-pruned-w6a8"),
         ("--model", "sulphur-3-ref2va"), ("--provider", "minimax-h3-turbo"),
     ):
         with pytest.raises(SystemExit):
@@ -126,7 +127,7 @@ def test_manifest_models_and_component_options_are_consistent() -> None:
     )
     assert (manifest.DEFAULT_MODEL, manifest.PIKA_DEFAULT_MODEL) == ("minimax-h3-fl2va-pruned", "pika-h3-flex-fl2va-pruned")
     assert manifest.BASE_MODELS == (*manifest.MINIMAX_MODELS, manifest.SULPHUR_MODEL)
-    assert manifest.COMPONENT_OPTION_KEYS == ("model_precision", "text_encoder_precision", "turbo_steps")
+    assert manifest.COMPONENT_OPTION_KEYS == ("model_precision", "text_encoder_precision", "sampler_preset")
     reachable: set[str] = set()
     for spec in manifest.SUPPORTED_MODELS:
         pika, sulphur = spec in manifest.PIKA_MODELS, spec is manifest.SULPHUR_MODEL
@@ -159,12 +160,14 @@ def test_manifest_models_and_component_options_are_consistent() -> None:
         for precision, (text_encoder,) in slots["text_encoder"]["choices"]:
             facts = manifest.COMPONENTS[text_encoder]
             assert (facts["kind"], facts["precision"]) == ("text_encoder", precision)
-        for steps, adapters in slots["sampler_adapter"]["choices"]:
+        rows = slots["sampler_adapter"]["choices"]
+        assert len(dict(rows)) == len(rows)
+        for preset, adapters in rows:
             for adapter in adapters:
                 facts = manifest.COMPONENTS[adapter]
-                assert (facts["kind"], facts["workflow"], facts["format"]) == ("sampler_adapter", workflow, "peft")
-                # A Turbo adapter is selected by its steps and carries its sigma shift; Pika's is the model's own.
-                assert (steps, "sigma_shift" in facts) == ((None, False) if pika else (facts["steps"], True))
+                assert (facts["kind"], facts["workflow"], facts["preset"]) == ("sampler_adapter", workflow, preset)
+                assert ("sigma_shift" in facts) == (not pika)
+                assert facts.get("pruned", spec["pruned"]) == spec["pruned"]
         # Only the keyframe partition of MiniMaxAI's pipeline also runs text-only.
         assert ("text_to_video" in spec["supported_modes"]) == (workflow == "fl2va" and not pika)
         assert ("text_to_video" in spec["capabilities"]) == ("text_to_video" in spec["supported_modes"])
@@ -185,25 +188,23 @@ def test_manifest_models_and_component_options_are_consistent() -> None:
     # An official network prefers the official conditioner; every model offers every conditioner.
     assert [row[0] for row in manifest.TEXT_ENCODER_CHOICES[False]] == ["bf16", "int8", "nvfp4"]
     assert [row[0] for row in manifest.TEXT_ENCODER_CHOICES[True]] == ["int8", "bf16", "nvfp4"]
-    # No adapter unless ``turbo_steps`` names one; a Pika model has no value for it.
-    fl2va, ref2va = (
-        ((None, ()), (4, (f"sampler_adapter-turbo-{workflow}-4step",)), (8, (f"sampler_adapter-turbo-{workflow}-8step",)))
-        for workflow in ("fl2va", "ref2va")
-    )
-    assert by_id["minimax-h3-fl2va-pruned"]["component_options"]["sampler_adapter"]["choices"] == fl2va
-    assert by_id["minimax-h3-ref2va"]["component_options"]["sampler_adapter"]["choices"] == ref2va
-    assert by_id["minimax-h3-ref2va-pruned"]["component_options"]["sampler_adapter"]["choices"] == ref2va
-    # The latest 8-step keyframe adapter also adapts the AdaLN projections: only the official network takes it.
-    assert by_id["minimax-h3-fl2va"]["component_options"]["sampler_adapter"]["choices"] == (
-        *fl2va[:2], (8, ("sampler_adapter-turbo-fl2va-8step-adaln",)),
-    )
-    assert by_id["pika-h3-flex-ref2va"]["component_options"]["sampler_adapter"]["choices"] == (
-        (None, ("sampler_adapter-pika-flex-ref2va",)),
-    )
+    standard = {"euler", "lightx2v-turbo-4step", "lightx2v-turbo-8step",
+                "pika-turbo-4step-full", "pika-turbo-4step-lite", "pika-turbo-8step-hd"}
+    fusion = {f"lightx2v-fusion-{steps}step-{size}" for steps in (4, 8) for size in ("full", "lite")}
+    for model in manifest.BASE_MODELS:
+        presets = dict(model["component_options"]["sampler_adapter"]["choices"])
+        assert presets.pop("euler") == ()
+        expected = standard | (fusion | {"pika-turbo-2step-draft"} if model["workflow"] == "ref2va" else set())
+        assert set(presets) == expected - {"euler"}
+        for preset in fusion & presets.keys():
+            (adapter,) = presets[preset]
+            source = manifest.COMPONENTS[adapter]["sources"][0]
+            assert source["repo"] == manifest.FUSION_REPO
+            assert source["subfolder"] == ("pruned" if model["pruned"] else "")
     # Each Turbo adapter is the latest lightx2v publishes for its slot, with the sigma shift of that version.
     assert {
         name: (CATALOG.files(name)[0], spec["sigma_shift"]["video"], spec["sigma_shift"]["audio"])
-        for name, spec in manifest.COMPONENTS.items() if "sigma_shift" in spec
+        for name, spec in manifest.COMPONENTS.items() if spec["sources"][0]["repo"] == manifest.TURBO_REPO
     } == {
         "sampler_adapter-turbo-fl2va-4step": ("minimax_h3_fl2v_turbo_4step_v1.3_768p_bf16.safetensors", 6.0, 3.0),
         "sampler_adapter-turbo-fl2va-8step": ("minimax_h3_fl2v_turbo_8step_v1.1_768p_bf16.safetensors", 6.0, 3.0),
@@ -224,7 +225,7 @@ def test_manifest_models_and_component_options_are_consistent() -> None:
         assert spec["license"] == manifest.BASE_LICENSE
         files = CATALOG.files(component_id)
         sulphur = spec["sources"][0]["repo"] == manifest.SULPHUR_REPO
-        if spec["format"] == manifest.FORMAT_COMFY:
+        if spec["format"] == manifest.FORMAT_COMFY and spec["kind"] != "sampler_adapter":
             assert sulphur or spec["sources"][0]["repo"] == manifest.COMFY_REPO
         if spec["format"] in (manifest.FORMAT_COMFY, manifest.FORMAT_PEFT):
             assert len(files) == 1 and CATALOG.weight_files(component_id) == (CATALOG.directory(component_id) / files[0],)
@@ -243,24 +244,24 @@ def test_manifest_models_and_component_options_are_consistent() -> None:
 
 @pytest.mark.parametrize(("model", "options", "selected"), [
     ("minimax-h3-fl2va", {}, ("transformer-fl2va-bf16", "text_encoder-bf16", None)),
-    ("minimax-h3-fl2va", {"text_encoder_precision": "nvfp4", "turbo_steps": 8}, (
+    ("minimax-h3-fl2va", {"text_encoder_precision": "nvfp4", "sampler_preset": "lightx2v-turbo-8step"}, (
         "transformer-fl2va-bf16", "text_encoder-comfy-nvfp4", "sampler_adapter-turbo-fl2va-8step-adaln",
     )),
     ("minimax-h3-fl2va-pruned", {}, ("transformer-fl2va-comfy-w6a8", "text_encoder-comfy-int8", None)),
-    ("minimax-h3-fl2va-pruned", {"turbo_steps": 4}, (
+    ("minimax-h3-fl2va-pruned", {"sampler_preset": "lightx2v-turbo-4step"}, (
         "transformer-fl2va-comfy-w6a8", "text_encoder-comfy-int8", "sampler_adapter-turbo-fl2va-4step",
     )),
-    ("minimax-h3-fl2va-pruned", {"turbo_steps": 8}, (
+    ("minimax-h3-fl2va-pruned", {"sampler_preset": "lightx2v-turbo-8step"}, (
         "transformer-fl2va-comfy-w6a8", "text_encoder-comfy-int8", "sampler_adapter-turbo-fl2va-8step",
     )),
-    ("minimax-h3-ref2va", {"turbo_steps": 8}, (
+    ("minimax-h3-ref2va", {"sampler_preset": "lightx2v-turbo-8step"}, (
         "transformer-ref2va-bf16", "text_encoder-bf16", "sampler_adapter-turbo-ref2va-8step",
     )),
-    ("minimax-h3-ref2va-pruned", {"model_precision": "fp8", "text_encoder_precision": "bf16", "turbo_steps": 4}, (
+    ("minimax-h3-ref2va-pruned", {"model_precision": "fp8", "text_encoder_precision": "bf16", "sampler_preset": "lightx2v-turbo-4step"}, (
         "transformer-ref2va-comfy-fp8", "text_encoder-bf16", "sampler_adapter-turbo-ref2va-4step",
     )),
     ("sulphur-3-fl2va", {}, ("transformer-fl2va-sulphur3-w4a8", "text_encoder-comfy-int8", None)),
-    ("sulphur-3-fl2va", {"model_precision": "bf16", "text_encoder_precision": "nvfp4", "turbo_steps": 8}, (
+    ("sulphur-3-fl2va", {"model_precision": "bf16", "text_encoder_precision": "nvfp4", "sampler_preset": "lightx2v-turbo-8step"}, (
         "transformer-fl2va-sulphur3-bf16", "text_encoder-comfy-nvfp4", "sampler_adapter-turbo-fl2va-8step",
     )),
     ("pika-h3-flex-fl2va-pruned", {}, (
@@ -281,17 +282,17 @@ def test_component_options_select_the_components_by_role(model: str, options: di
     assert completed == {
         "model_precision": manifest.COMPONENTS[transformer]["precision"],
         "text_encoder_precision": manifest.COMPONENTS[text_encoder]["precision"],
-        "turbo_steps": options.get("turbo_steps"),
+        "sampler_preset": options.get("sampler_preset", "pika-flex-6step" if model.startswith("pika") else "euler"),
     }
 
 
 @pytest.mark.parametrize(("model", "options", "message"), [
     ("minimax-h3-fl2va", {"model_precision": "w6a8"}, r"no model_precision='w6a8'; available: \['bf16'\]"),
-    ("minimax-h3-ref2va-pruned", {"turbo_steps": 6}, r"no turbo_steps=6; available: \[None, 4, 8\]"),
+    ("minimax-h3-ref2va-pruned", {"sampler_preset": 6}, "no sampler_preset=6"),
     # SulphurAI publishes Sulphur-3 in its own precisions.
     ("sulphur-3-fl2va", {"model_precision": "w6a8"}, r"no model_precision='w6a8'; available: \['w4a8', 'bf16'\]"),
     # A Pika H3 Flex model runs its own adapter: no Turbo adapter goes beside it.
-    ("pika-h3-flex-fl2va", {"turbo_steps": 4}, r"no turbo_steps=4; available: \[None\]"),
+    ("pika-h3-flex-fl2va", {"sampler_preset": "lightx2v-turbo-4step"}, "no sampler_preset='lightx2v-turbo-4step'"),
 ])
 def test_component_options_a_model_does_not_offer_are_refused(model: str, options: dict, message: str) -> None:
     with pytest.raises(common_components.InvalidArgumentError, match=message) as refused:
@@ -341,7 +342,7 @@ def test_components_declare_their_memory_and_models_derive_what_each_plan_needs(
     frames = canvas.resolve_num_frames(num_frames=None, duration=10)
     denoise = 1024 * MIB + 70 * canvas.DEFAULT_MAX_PIXELS * frames
     largest = plan_requirements(manifest.declared_units(
-        CATALOG.select(manifest.DEFAULT_MODEL, {"turbo_steps": 4})[1], pixels=canvas.DEFAULT_MAX_PIXELS, num_frames=frames,
+        CATALOG.select(manifest.DEFAULT_MODEL, {"sampler_preset": "lightx2v-turbo-4step"})[1], pixels=canvas.DEFAULT_MAX_PIXELS, num_frames=frames,
     ))
     assert largest["streamed"]["vram_mib"] == 794 + 2 * 290 + -(-denoise // MIB) + 768 < 24 * 1024
 
@@ -354,11 +355,10 @@ def test_provider_manifests_list_their_own_models_and_components(capsys) -> None
     base = rendered(BASE, "--include-supported-models")
     assert (base["runtime"], base["provider"]) == ("video-generation-minimax-h3", "minimax-h3")
     assert base["default_model"] == "minimax-h3-fl2va-pruned"
-    assert base["sampler"] == {"kind": "euler", "default_steps": 50, "step_range": [1, 100], "turbo_steps": [4, 8]}
+    assert base["sampler"] == {"kind": "euler", "default_steps": 50, "step_range": [1, 100], "presets": list(manifest.option_choices(manifest.BASE_MODELS, "sampler_preset"))}
     assert base["server"]["protocol"] == "video-generation-v1"
     features = base["features"]
     assert features["supports_lora"] is True and features["supports_inference_steps"] is True
-    assert features["turbo_steps_fix_inference_steps"] is True
     assert features["supported_modes"] == [
         "text_to_video", "image_to_video", "first_last_frame_to_video", "reference_to_video",
     ]
@@ -368,14 +368,11 @@ def test_provider_manifests_list_their_own_models_and_components(capsys) -> None
     assert official["components"] == [
         "vae", "audio_vae", "tokenizer", "processor", "text_encoder-config", "scheduler", "audio_scheduler", "pipeline-index",
     ]
-    assert official["component_options"]["sampler_adapter"] == {
-        "parameters": ["turbo_steps"],
-        "choices": [
-            [None, []], [4, ["sampler_adapter-turbo-fl2va-4step"]], [8, ["sampler_adapter-turbo-fl2va-8step-adaln"]],
-        ],
-    }
+    slot = official["component_options"]["sampler_adapter"]
+    assert slot["parameters"] == ["sampler_preset"]
+    assert dict(slot["choices"])["lightx2v-turbo-8step"] == ["sampler_adapter-turbo-fl2va-8step-adaln"]
     components = {item["id"]: item for item in base["supported_components"]}
-    assert set(components) == {name for name in manifest.COMPONENTS if "pika" not in name}
+    assert set(components) == {name for name in manifest.COMPONENTS if name not in manifest.PIKA_PIPELINE_COMPONENTS and not name.startswith("sampler_adapter-pika-flex-")}
     assert components["sampler_adapter-turbo-ref2va-4step"]["sigma_shift"] == {"video": 12.0, "audio": 3.0}
     assert components["transformer-fl2va-comfy-fp8"]["quantization"] == "fp8_scaled"
     sulphur = base["supported_models"][-1]
@@ -391,7 +388,7 @@ def test_provider_manifests_list_their_own_models_and_components(capsys) -> None
     pika = rendered(PIKA, "--include-supported-models")
     assert pika["default_model"] == "pika-h3-flex-fl2va-pruned"
     assert pika["sampler"] == {
-        "kind": "pika_flex_six_step", "denoising_step_list": [1000, 750, 500, 250, 100, 40, 0], "canvas_tiers": ["480p", "768p"],
+        "kind": "pika_flex_six_step", "presets": ["pika-flex-6step"], "default_steps": 6, "denoising_step_list": [1000, 750, 500, 250, 100, 40, 0], "canvas_tiers": ["480p", "768p"],
     }
     assert pika["features"]["supports_inference_steps"] is False
     assert pika["features"]["supported_modes"] == ["image_to_video", "first_last_frame_to_video", "reference_to_video"]
@@ -399,7 +396,7 @@ def test_provider_manifests_list_their_own_models_and_components(capsys) -> None
     components = {item["id"] for item in pika["supported_components"]}
     assert components == {
         name for name, spec in manifest.COMPONENTS.items()
-        if "turbo" not in name and "sulphur3" not in name and name not in manifest.BASE_PIPELINE_COMPONENTS
+        if "fusion" not in name and "turbo" not in name and "sulphur3" not in name and name not in manifest.BASE_PIPELINE_COMPONENTS
     }
     assert not {"supported_models", "supported_components"} & set(rendered(BASE))
 
@@ -430,7 +427,7 @@ def test_models_list_derives_models_from_the_downloaded_components(tmp_path: Pat
     # Sulphur-3 shares everything but its transformer with the pruned keyframe partition.
     assert models["sulphur-3-fl2va"]["downloaded"] is False
     assert catalog.missing(catalog.select("sulphur-3-fl2va", {})[1].values()) == ("transformer-fl2va-sulphur3-w4a8",)
-    assert catalog.missing(catalog.select("minimax-h3-fl2va-pruned", {"turbo_steps": 4})[1].values()) == (
+    assert catalog.missing(catalog.select("minimax-h3-fl2va-pruned", {"sampler_preset": "lightx2v-turbo-4step"})[1].values()) == (
         "sampler_adapter-turbo-fl2va-4step",
     )
     # The Pika model of the same network shares its weights and still lacks its adapter and pipeline.
@@ -474,7 +471,7 @@ def test_models_pull_and_prefetch_download_what_the_options_select(models_root: 
     requested = _fake_hub(monkeypatch)
     _materialize_component(models_root, "vae")
     assert cli.main([
-        "models", "pull", *BASE, "--model", "minimax-h3-fl2va-pruned", "--model-precision", "int8", "--turbo-steps", "8",
+        "models", "pull", *BASE, "--model", "minimax-h3-fl2va-pruned", "--model-precision", "int8", "--sampler-preset", "lightx2v-turbo-8step",
         "--component", "text_encoder-comfy-nvfp4",
     ]) == 0
     shared = {"vae", "audio_vae", "tokenizer", "processor", "text_encoder-config"}
@@ -512,13 +509,13 @@ def test_models_pull_and_prefetch_download_what_the_options_select(models_root: 
     for refused in (
         ["models", "pull", *BASE],
         ["models", "pull", *BASE, "--model", "nope"],
-        ["models", "pull", *BASE, "--turbo-steps", "4"],
+        ["models", "pull", *BASE, "--sampler-preset", "lightx2v-turbo-4step"],
         ["models", "pull", *BASE, "--model", "minimax-h3-fl2va", "--model-precision", "int8"],
         # Each provider pulls its own models, and a Pika model takes no Turbo adapter.
         ["models", "pull", *BASE, "--model", "pika-h3-flex-fl2va"],
         ["models", "pull", *PIKA, "--model", "minimax-h3-fl2va"],
         ["models", "pull", *PIKA, "--model", "sulphur-3-fl2va"],
-        ["models", "pull", *PIKA, "--model", "pika-h3-flex-fl2va", "--turbo-steps", "4"],
+        ["models", "pull", *PIKA, "--model", "pika-h3-flex-fl2va", "--sampler-preset", "lightx2v-turbo-4step"],
         ["models", "prefetch", "--model", "nope"],
     ):
         assert cli.main(refused) == 20, refused
@@ -526,6 +523,16 @@ def test_models_pull_and_prefetch_download_what_the_options_select(models_root: 
     with pytest.raises(SystemExit):
         cli.main(["models", "pull", "--model", "minimax-h3-fl2va"])
     assert len(requested) == count + 1
+
+    preset = "lightx2v-fusion-4step-lite"
+    model = "minimax-h3-ref2va-pruned"
+    assert cli.main(["models", "pull", *BASE, "--model", model]) == 0
+    count = len(requested)
+    assert cli.main(["models", "pull", *BASE, "--model", model, "--sampler-preset", preset]) == 0
+    assert requested[count:] == [(
+        manifest.FUSION_REPO, "pruned/minimax_h3_ref2v_turbo_fusion_4step_v1.0_lite_r32_pruned_comfyui.safetensors",
+        manifest.FUSION_REVISION,
+    )]
 
 
 def test_a_sampler_adapter_that_differs_from_its_pinned_digest_is_refused(tmp_path: Path, monkeypatch) -> None:
@@ -548,7 +555,8 @@ def test_a_sampler_adapter_that_differs_from_its_pinned_digest_is_refused(tmp_pa
 
 def test_management_commands_run_in_subprocess(tmp_path: Path) -> None:
     env = {"MODOFORGE_MODELS_DIR": str(tmp_path), "PATH": "/usr/bin:/bin"}
-    env["PYTHONPATH"] = str(PACKAGE.parent)
+    common_src = PACKAGE.parents[3] / "runtime-common" / "src"
+    env["PYTHONPATH"] = os.pathsep.join((str(PACKAGE.parent), str(common_src)))
     result = subprocess.run(
         [sys.executable, "-m", "modoforge_video_generation_minimax_h3_runtime", "loras", "list"],
         check=False, capture_output=True, text=True, env=env,

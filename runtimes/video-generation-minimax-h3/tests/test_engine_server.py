@@ -154,7 +154,7 @@ def test_engine_preload_and_generate(models_root: Path, tmp_path: Path) -> None:
     _download(models_root)
     store = FakeStore(_catalog(models_root, "fal-realism-people"))
     engine = _engine("minimax-h3", store, loras=(LoraSelection("fal-realism-people", 0.8),))
-    assert engine.pruned is True and engine.adapter_steps is None and engine.dtype_name == "bfloat16"
+    assert engine.pruned is True and engine.default_steps == 50 and engine.dtype_name == "bfloat16"
     with pytest.raises(InvalidArgumentError):
         engine.generate(prompt="fox", output=tmp_path / "early.mp4")
     engine.preload()
@@ -174,7 +174,7 @@ def test_engine_preload_and_generate(models_root: Path, tmp_path: Path) -> None:
     # The result names the weights that ran: the model, its completed options and the components behind them.
     assert result == {
         "provider": "minimax-h3", "model": DEFAULT_MODEL, "model_precision": "w6a8", "text_encoder_precision": "int8",
-        "turbo_steps": None, "components": DEFAULT_COMPONENTS, "workflow": "fl2va", "output_path": str(output),
+        "sampler_preset": "euler", "components": DEFAULT_COMPONENTS, "workflow": "fl2va", "output_path": str(output),
         "num_frames": 158, "fps": 24, "height": 544, "width": 960, "num_inference_steps": 50, "seed": 3,
         "loras": [{"id": "fal-realism-people", "scale": 0.8}], "audio_sample_rate": 32000,
     }
@@ -230,21 +230,21 @@ def test_engine_rejects_missing_components_and_incompatible_loras(models_root: P
         official = _engine("minimax-h3", curve_store, model="minimax-h3-fl2va", loras=(LoraSelection("fal-realism-people", 1.0),))
         official.preload()
         assert official.pruned is False and official.component_options == {
-            "model_precision": "bf16", "text_encoder_precision": "bf16", "turbo_steps": None,
+            "model_precision": "bf16", "text_encoder_precision": "bf16", "sampler_preset": "euler",
         }
 
 
-def test_a_turbo_adapter_fixes_the_steps(models_root: Path, tmp_path: Path) -> None:
+def test_sampler_preset_supplies_an_overridable_default(models_root: Path, tmp_path: Path) -> None:
     model, adapter = "minimax-h3-ref2va-pruned", "sampler_adapter-turbo-ref2va-4step"
     _download(models_root, model, model_precision="int8")
     store = FakeStore(_catalog(models_root))
     # The adapter is a component of the selection like any other.
     with pytest.raises(MissingDependencyError, match=f"models pull --component {adapter}`"):
-        _engine("minimax-h3", store, model=model, model_precision="int8", turbo_steps=4).preload()
-    _download(models_root, model, model_precision="int8", turbo_steps=4)
-    engine = _engine("minimax-h3", store, model=model, model_precision="int8", turbo_steps=4)
+        _engine("minimax-h3", store, model=model, model_precision="int8", sampler_preset="lightx2v-turbo-4step").preload()
+    _download(models_root, model, model_precision="int8", sampler_preset="lightx2v-turbo-4step")
+    engine = _engine("minimax-h3", store, model=model, model_precision="int8", sampler_preset="lightx2v-turbo-4step")
     engine.preload()
-    assert engine.adapter_steps == 4
+    assert engine.default_steps == 4
     assert store.calls[0][1]["components"] == {
         "transformer": "transformer-ref2va-comfy-int8", "text_encoder": "text_encoder-comfy-int8",
         "sampler_adapter": adapter, **SHARED, **BASE_PIPELINE,
@@ -253,18 +253,17 @@ def test_a_turbo_adapter_fixes_the_steps(models_root: Path, tmp_path: Path) -> N
     image.write_bytes(b"png")
     output = tmp_path / "o.mp4"
     result = engine.generate(prompt="p", output=output, references=(f"image:{image}",))
-    assert result["num_inference_steps"] == 4 and result["turbo_steps"] == 4
+    assert result["num_inference_steps"] == 4 and result["sampler_preset"] == "lightx2v-turbo-4step"
     assert result["components"]["sampler_adapter"] == adapter
     assert engine.generate(prompt="p", output=output, references=(f"image:{image}",), num_inference_steps=4)
-    with pytest.raises(InvalidArgumentError) as fixed:
-        engine.generate(prompt="p", output=output, references=(f"image:{image}",), num_inference_steps=8)
-    assert fixed.value.reason == "inference_steps_fixed"
+    override = engine.generate(prompt="p", output=output, references=(f"image:{image}",), num_inference_steps=7)
+    assert override["num_inference_steps"] == 7 and override["components"]["sampler_adapter"] == adapter
     # Every partition has an 8-step adapter too; the official keyframe network takes the one that adapts AdaLN as well.
-    assert _engine("minimax-h3", store, model=model, turbo_steps=8).components["sampler_adapter"] == "sampler_adapter-turbo-ref2va-8step"
-    official = _engine("minimax-h3", store, model="minimax-h3-fl2va", turbo_steps=8)
-    assert (official.adapter_steps, official.components["sampler_adapter"]) == (8, "sampler_adapter-turbo-fl2va-8step-adaln")
-    with pytest.raises(InvalidArgumentError, match=r"no turbo_steps=6; available: \[None, 4, 8\]"):
-        _engine("minimax-h3", store, model=model, turbo_steps=6)
+    assert _engine("minimax-h3", store, model=model, sampler_preset="lightx2v-turbo-8step").components["sampler_adapter"] == "sampler_adapter-turbo-ref2va-8step"
+    official = _engine("minimax-h3", store, model="minimax-h3-fl2va", sampler_preset="lightx2v-turbo-8step")
+    assert (official.default_steps, official.components["sampler_adapter"]) == (8, "sampler_adapter-turbo-fl2va-8step-adaln")
+    with pytest.raises(InvalidArgumentError, match="no sampler_preset=6"):
+        _engine("minimax-h3", store, model=model, sampler_preset=6)
     with pytest.raises(InvalidArgumentError):
         engine.generate(prompt="p", output=output, image=image)
     with pytest.raises(InvalidArgumentError):
@@ -275,11 +274,11 @@ def test_a_turbo_adapter_fixes_the_steps(models_root: Path, tmp_path: Path) -> N
 
 def test_sulphur_3_runs_as_a_pruned_keyframe_model_of_minimax_h3(models_root: Path, tmp_path: Path) -> None:
     model = "sulphur-3-fl2va"
-    _download(models_root, model, turbo_steps=8)
+    _download(models_root, model, sampler_preset="lightx2v-turbo-8step")
     store = FakeStore(_catalog(models_root, "fal-realism-people"))
-    engine = _engine("minimax-h3", store, model=model, turbo_steps=8, loras=(LoraSelection("fal-realism-people", 1.0),))
+    engine = _engine("minimax-h3", store, model=model, sampler_preset="lightx2v-turbo-8step", loras=(LoraSelection("fal-realism-people", 1.0),))
     engine.preload()
-    assert (engine.workflow, engine.pruned, engine.text_to_video, engine.adapter_steps) == ("fl2va", True, True, 8)
+    assert (engine.workflow, engine.pruned, engine.text_to_video, engine.default_steps) == ("fl2va", True, True, 8)
     assert store.calls[0][1]["collection"] == "minimax-h3"
     assert store.calls[0][1]["components"] == {
         "transformer": "transformer-fl2va-sulphur3-w4a8", "text_encoder": "text_encoder-comfy-int8",
@@ -287,7 +286,7 @@ def test_sulphur_3_runs_as_a_pruned_keyframe_model_of_minimax_h3(models_root: Pa
     }
     result = engine.generate(prompt="p", output=tmp_path / "o.mp4")
     assert (result["model"], result["model_precision"], result["num_inference_steps"]) == (model, "w4a8", 8)
-    assert _engine("minimax-h3", store, model=model).adapter_steps is None
+    assert _engine("minimax-h3", store, model=model).default_steps == 50
     # Its time embedder and AdaLN projections are in curve form, like those of any pruned network.
     curve_store = FakeStore(_catalog(models_root / "curve", "fal-realism-people", keys=ADALN_KEYS))
     with pytest.raises(InvalidArgumentError) as pruned:
@@ -295,12 +294,12 @@ def test_sulphur_3_runs_as_a_pruned_keyframe_model_of_minimax_h3(models_root: Pa
     assert pruned.value.reason == "lora_pruned_incompatible"
 
 
-def test_pika_engine_requires_a_keyframe_a_bucket_canvas_and_no_steps(models_root: Path, tmp_path: Path) -> None:
+def test_pika_engine_requires_a_keyframe_a_bucket_canvas_and_six_steps(models_root: Path, tmp_path: Path) -> None:
     _download(models_root, "pika-h3-flex-fl2va-pruned")
     store = FakeStore(_catalog(models_root))
     # Without a model the provider takes its own default.
     engine = _engine("minimax-h3-pika-flex", store, model=None)
-    assert engine.model == "pika-h3-flex-fl2va-pruned" and engine.adapter_steps == 6
+    assert engine.model == "pika-h3-flex-fl2va-pruned" and engine.default_steps == 6
     engine.preload()
     assert store.calls[0][1]["collection"] == "pika-h3-flex"
     assert store.calls[0][1]["components"] == {
@@ -312,16 +311,17 @@ def test_pika_engine_requires_a_keyframe_a_bucket_canvas_and_no_steps(models_roo
     output = tmp_path / "o.mp4"
     result = engine.generate(prompt="p", output=output, image=keyframe, height=480, width=832)
     # The pipeline runs its own six-step schedule: no step count is asked of it.
-    assert result["num_inference_steps"] is None and result["turbo_steps"] is None
+    assert result["num_inference_steps"] == 6 and result["sampler_preset"] == "pika-flex-6step"
+    assert engine.generate(prompt="p", output=output, image=keyframe, height=480, width=832, num_inference_steps=6)
     assert store.calls[-1][1].image == keyframe
     with pytest.raises(InvalidArgumentError) as text_only:
         engine.generate(prompt="p", output=output, height=480, width=832)
     assert text_only.value.reason == "keyframe_required"
-    for bad in ({}, {"height": 544, "width": 960}, {"height": 480, "width": 832, "num_inference_steps": 6}):
+    for bad in ({}, {"height": 544, "width": 960}, {"height": 480, "width": 832, "num_inference_steps": 5}):
         with pytest.raises(InvalidArgumentError):
             engine.generate(prompt="p", output=output, last_image=keyframe, **bad)
-    with pytest.raises(InvalidArgumentError, match=r"no turbo_steps=4; available: \[None\]"):
-        _engine("minimax-h3-pika-flex", store, model=None, turbo_steps=4)
+    with pytest.raises(InvalidArgumentError, match="no sampler_preset='lightx2v-turbo-4step'"):
+        _engine("minimax-h3-pika-flex", store, model=None, sampler_preset="lightx2v-turbo-4step")
 
 
 @pytest.mark.parametrize(("provider", "model"), [
@@ -338,14 +338,14 @@ def test_server_load_options_merge_and_validate(monkeypatch) -> None:
     monkeypatch.setattr(server_command, "resolve_device", lambda value: value)
     unset = dict.fromkeys(manifest.COMPONENT_OPTION_KEYS)
     resolved = server_command.resolve_load_options(
-        {"memory_plan": "resident", "shared_gpu_memory": "6G", "loras": ["fal-realism-people:0.6"], "turbo_steps": 8},
+        {"memory_plan": "resident", "shared_gpu_memory": "6G", "loras": ["fal-realism-people:0.6"], "sampler_preset": "lightx2v-turbo-8step"},
         device="cuda", memory_plan="auto", shared_gpu_memory="512M", attention_backend="sdpa",
-        component_options={"model_precision": "int8", "text_encoder_precision": None, "turbo_steps": 4}, loras=(),
+        component_options={"model_precision": "int8", "text_encoder_precision": None, "sampler_preset": "lightx2v-turbo-4step"}, loras=(),
     )
     # The file wins over a flag; what neither sets is left to the model's tables.
     assert resolved == {
         "device": "cuda", "memory_plan": "resident", "shared_gpu_memory": 6 * 1024**3, "attention_backend": "sdpa",
-        "component_options": {"model_precision": "int8", "text_encoder_precision": None, "turbo_steps": 8},
+        "component_options": {"model_precision": "int8", "text_encoder_precision": None, "sampler_preset": "lightx2v-turbo-8step"},
         "loras": (LoraSelection("fal-realism-people", 0.6),),
     }
     defaults = server_command.resolve_load_options(
@@ -376,9 +376,10 @@ def _wait(client: TestClient, generation_id: str, headers: dict[str, str]) -> di
 
 
 def test_http_generation_uses_preloaded_engine(models_root: Path, tmp_path: Path) -> None:
-    _download(models_root)
+    preset = "pika-turbo-4step-lite"
+    _download(models_root, sampler_preset=preset)
     store = FakeStore(_catalog(models_root, "fal-realism-people"))
-    engine = _engine("minimax-h3", store, loras=(LoraSelection("fal-realism-people", 1.0),))
+    engine = _engine("minimax-h3", store, sampler_preset=preset, loras=(LoraSelection("fal-realism-people", 1.0),))
     engine.preload()
     session = EngineSession(provider_name="minimax-h3", model=engine.model, engine=engine, params=PARAMS)
     service = session.create_service()
@@ -416,7 +417,7 @@ def test_http_generation_uses_preloaded_engine(models_root: Path, tmp_path: Path
         )
         unknown_option = client.post(
             "/v1/video/generations", headers=headers,
-            json={"model": engine.model, "prompt": "x", "output_path": str(output), "extra_body": {"modoforge": {"guidance_scale": 2}}},
+            json={"model": engine.model, "prompt": "x", "output_path": str(output), "extra_body": {"modoforge": {"sampler_preset": "euler"}}},
         )
     assert completed["status"] == "completed", completed
     assert info["served_provider_identities"] == ["video-generation:minimax-h3"]
@@ -548,7 +549,7 @@ def _load(root: Path, model: str, collection: str, *, attention_backend: str = "
 
 def test_store_runs_a_minimax_h3_model_with_its_turbo_adapter(tmp_path: Path, pipelines: list[FakePipeline]) -> None:
     adapter = "sampler:sampler_adapter-turbo-fl2va-4step"
-    store, components = _load(tmp_path, DEFAULT_MODEL, "minimax-h3", attention_backend="sage", turbo_steps=4)
+    store, components = _load(tmp_path, DEFAULT_MODEL, "minimax-h3", attention_backend="sage", sampler_preset="lightx2v-turbo-4step")
     # The keyframe partition serves a text-only and a keyframe workflow over the same components.
     assert [(item.workflow, item.collection, item.directory.name) for item in pipelines] == [
         ("t2va", "minimax-h3", "pipeline-index"), ("fl2va", "minimax-h3", "pipeline-index"),
@@ -613,7 +614,7 @@ def test_store_runs_a_pika_model_on_its_own_pipeline(tmp_path: Path, pipelines: 
     reference.write_bytes(b"png")
     request = H3GenerationRequest(
         prompt="fox", output=tmp_path / "out.mp4", workflow="ref2va", num_frames=124, canvas=(480, 832), seed=None,
-        references=(H3Reference("image", reference),),
+        references=(H3Reference("image", reference),), num_inference_steps=6,
     )
     result = store.run(request)
     (call,) = pipeline.calls

@@ -14,6 +14,7 @@ from modoforge_video_generation_minimax_h3_runtime.errors import (
 )
 from modoforge_video_generation_minimax_h3_runtime.manifest import (
     COMPONENTS,
+    DEFAULT_INFERENCE_STEPS,
     KIND,
     MODELS_BY_ID,
     WORKFLOW_FL2VA,
@@ -52,11 +53,8 @@ class H3Provider(ABC):
     pipeline_collection: str
 
     @abstractmethod
-    def resolve_inference_steps(self, requested: int | None, *, adapter_steps: int | None) -> int | None:
-        """Model evaluations to ask the pipeline for; ``None`` leaves it its own schedule.
-
-        ``adapter_steps`` are the ones the model's sampler adapter fixes, ``None`` without an adapter.
-        """
+    def resolve_inference_steps(self, requested: int | None, *, default_steps: int) -> int:
+        """Resolve the effective evaluation count from the request and sampler default."""
 
     def validate_request_canvas(self, canvas: tuple[int, int] | None) -> None:
         del canvas
@@ -165,7 +163,7 @@ class H3Engine:
         self.pruned = bool(spec["pruned"])
         self.text_to_video = "text_to_video" in spec["supported_modes"]
         adapter = self.components.get("sampler_adapter")
-        self.adapter_steps: int | None = COMPONENTS[adapter]["steps"] if adapter else None
+        self.default_steps: int = COMPONENTS[adapter]["steps"] if adapter else DEFAULT_INFERENCE_STEPS
         self.device = device
         self.memory_plan = memory_plan
         self.shared_gpu_memory = shared_gpu_memory
@@ -316,7 +314,7 @@ class H3Engine:
             references=parsed_references,
             loras=selections,
             num_inference_steps=self.provider.resolve_inference_steps(
-                num_inference_steps, adapter_steps=self.adapter_steps,
+                num_inference_steps, default_steps=self.default_steps,
             ),
         )
 

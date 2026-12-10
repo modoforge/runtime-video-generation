@@ -16,6 +16,7 @@ class H3GenerationRequest:
     prompt: str
     output: Path
     workflow: str
+    num_inference_steps: int
     num_frames: int
     canvas: tuple[int, int] | None
     seed: int | None
@@ -23,7 +24,6 @@ class H3GenerationRequest:
     last_image: Path | None = None
     references: tuple[H3Reference, ...] = ()
     loras: tuple[LoraSelection, ...] = ()
-    num_inference_steps: int | None = None
 
 
 __all__ = ["H3GenerationRequest"]

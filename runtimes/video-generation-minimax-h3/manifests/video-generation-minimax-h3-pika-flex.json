@@ -38,6 +38,7 @@
       "480p",
       "768p"
     ],
+    "default_steps": 6,
     "denoising_step_list": [
       1000,
       750,
@@ -47,7 +48,10 @@
       40,
       0
     ],
-    "kind": "pika_flex_six_step"
+    "kind": "pika_flex_six_step",
+    "presets": [
+      "pika-flex-6step"
+    ]
   },
   "server": {
     "default_concurrency": 1,
@@ -551,6 +555,7 @@
       "id": "sampler_adapter-pika-flex-fl2va",
       "kind": "sampler_adapter",
       "license": "MiniMax-H3-Community-License",
+      "preset": "pika-flex-6step",
       "size_gb": 2.8,
       "sources": [
         {
@@ -573,6 +578,7 @@
       "id": "sampler_adapter-pika-flex-ref2va",
       "kind": "sampler_adapter",
       "license": "MiniMax-H3-Community-License",
+      "preset": "pika-flex-6step",
       "size_gb": 2.8,
       "sources": [
         {
@@ -760,14 +766,14 @@
         "sampler_adapter": {
           "choices": [
             [
-              null,
+              "pika-flex-6step",
               [
                 "sampler_adapter-pika-flex-fl2va"
               ]
             ]
           ],
           "parameters": [
-            "turbo_steps"
+            "sampler_preset"
           ]
         },
         "text_encoder": {
@@ -876,14 +882,14 @@
         "sampler_adapter": {
           "choices": [
             [
-              null,
+              "pika-flex-6step",
               [
                 "sampler_adapter-pika-flex-fl2va"
               ]
             ]
           ],
           "parameters": [
-            "turbo_steps"
+            "sampler_preset"
           ]
         },
         "text_encoder": {
@@ -1008,14 +1014,14 @@
         "sampler_adapter": {
           "choices": [
             [
-              null,
+              "pika-flex-6step",
               [
                 "sampler_adapter-pika-flex-ref2va"
               ]
             ]
           ],
           "parameters": [
-            "turbo_steps"
+            "sampler_preset"
           ]
         },
         "text_encoder": {
@@ -1124,14 +1130,14 @@
         "sampler_adapter": {
           "choices": [
             [
-              null,
+              "pika-flex-6step",
               [
                 "sampler_adapter-pika-flex-ref2va"
               ]
             ]
           ],
           "parameters": [
-            "turbo_steps"
+            "sampler_preset"
           ]
         },
         "text_encoder": {

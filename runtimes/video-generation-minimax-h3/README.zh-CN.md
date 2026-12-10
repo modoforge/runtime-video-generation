@@ -9,8 +9,25 @@ runtime、两个 provider（每条管线一个）共享同一组件存储：
 
 | provider | 管线 |
 |---|---|
-| `minimax-h3` | MiniMaxAI 的管线，Euler 采样。`--num-inference-steps` 为模型求值次数（默认 50）。`--turbo-steps` 改用 lightx2v Turbo adapter 采样（`4` 或 `8`），由它固定模型求值次数和作者推荐的 sigma shift。每个 adapter 都是 lightx2v 为该槽位发布的最新版本：`fl2va` 4 步 v1.3、8 步 v1.1（视频 shift 6），`ref2va` 4 步 v1.0、8 步 v1.1（视频 shift 12）。官方 `fl2va` 网络的 8 步改用 v1.2（视频 shift 12）：它还改动 AdaLN 投影，而剪枝网络的 AdaLN 是曲线形式 |
-| `minimax-h3-pika-flex` | Pika H3 Flex：Pika 自己的管线和 rank-128 adapter，固定六步随机采样。画布限定在 480p/768p bucket 表，`fl2va` 模型需要首帧或尾帧，不接受 `--num-inference-steps` 和 `--turbo-steps` |
+| `minimax-h3` | Euler。预设决定加载的权重、sigma shift 和默认步数。每个请求均可用 `--num-inference-steps` 指定 1–100 次模型求值。 |
+| `minimax-h3-pika-flex` | 原生 Pika Flex 六步随机采样。步数可省略或显式设为 6。画布使用 480p/768p bucket，FL2VA 需要首帧或尾帧。 |
+
+### 采样预设
+
+每个模型在加载时选择一个 `--sampler-preset`。预设名中的步数是省略请求步数时采用的值。
+
+| `--sampler-preset` | 分区 | 默认步数 |
+|---|---|---:|
+| `euler` | FL2VA / Ref2VA | 50 |
+| `lightx2v-turbo-4step`, `lightx2v-turbo-8step` | FL2VA / Ref2VA | 4 / 8 |
+| `pika-turbo-2step-draft` | Ref2VA | 2 |
+| `pika-turbo-4step-full`, `pika-turbo-4step-lite` | FL2VA / Ref2VA | 4 |
+| `pika-turbo-8step-hd` | FL2VA / Ref2VA | 8 |
+| `lightx2v-fusion-4step-full`, `lightx2v-fusion-4step-lite` | Ref2VA | 4 |
+| `lightx2v-fusion-8step-full`, `lightx2v-fusion-8step-lite` | Ref2VA | 8 |
+| `pika-flex-6step` | FL2VA / Ref2VA (原生 Pika) | 6 |
+
+Fusion 自动为官方 Ref2VA 选择原生权重，为剪枝 Ref2VA 选择匹配 AdaLN 曲线的权重。Sulphur-3 使用 FL2VA 的 Euler 预设。 [Pika Turbo](https://huggingface.co/Pika-Labs/Pika-H3-Flex-Turbo-LoRA/tree/dcacd93a50f714ba1cd61c7ca2cc5f65e9a1ec60) · [LightX2V Fusion](https://huggingface.co/lightx2v/Minimax-H3-Turbo-Fusion/tree/660ce29d8082a504bc14bf6b7299e60441c05633)
 
 ## 模型与权重
 
@@ -19,13 +36,13 @@ runtime、两个 provider（每条管线一个）共享同一组件存储：
 每个 provider 有自己的模型，省略 `--model` 时取该 provider 的默认模型。运行模型的权重文件是组件，由组件选项选择，
 每个选项都可以省略：
 
-| provider | model | 网络 | `--model-precision` | `--text-encoder-precision` | `--turbo-steps` |
+| provider | model | 网络 | `--model-precision` | `--text-encoder-precision` | `--sampler-preset` |
 |---|---|---|---|---|---|
-| `minimax-h3` | `minimax-h3-{fl2va,ref2va}` | MiniMaxAI 官方 transformer | `bf16` | 省略时 `bf16`；`int8`、`nvfp4` | 省略时不用 adapter；`4`、`8` |
+| `minimax-h3` | `minimax-h3-{fl2va,ref2va}` | MiniMaxAI 官方 transformer | `bf16` | 省略时 `bf16`；`int8`、`nvfp4` | 默认 `euler` |
 | `minimax-h3` | `minimax-h3-{fl2va,ref2va}-pruned`（`fl2va` 为默认） | Comfy-Org 的剪枝 transformer（AdaLN 曲线形式） | 省略时 `w6a8`；`int8`、`fp8`、`bf16` | 省略时 `int8`；`bf16`、`nvfp4` | 同上 |
-| `minimax-h3` | `sulphur-3-fl2va` | SulphurAI 的 Sulphur-3，剪枝版 `fl2va` transformer 的微调 | 省略时 `w4a8`；`bf16` | 省略时 `int8`；`bf16`、`nvfp4` | 省略时不用 adapter；`4`、`8` |
-| `minimax-h3-pika-flex` | `pika-h3-flex-{fl2va,ref2va}` | 官方 transformer + Pika adapter | `bf16` | 省略时 `bf16`；`int8`、`nvfp4` | 不接受 |
-| `minimax-h3-pika-flex` | `pika-h3-flex-{fl2va,ref2va}-pruned`（`fl2va` 为默认） | 剪枝 transformer + Pika adapter | 省略时 `w6a8`；`int8`、`fp8`、`bf16` | 省略时 `int8`；`bf16`、`nvfp4` | 不接受 |
+| `minimax-h3` | `sulphur-3-fl2va` | SulphurAI 的 Sulphur-3，剪枝版 `fl2va` transformer 的微调 | 省略时 `w4a8`；`bf16` | 省略时 `int8`；`bf16`、`nvfp4` | 默认 `euler` |
+| `minimax-h3-pika-flex` | `pika-h3-flex-{fl2va,ref2va}` | 官方 transformer + Pika adapter | `bf16` | 省略时 `bf16`；`int8`、`nvfp4` | `pika-flex-6step` |
+| `minimax-h3-pika-flex` | `pika-h3-flex-{fl2va,ref2va}-pruned`（`fl2va` 为默认） | 剪枝 transformer + Pika adapter | 省略时 `w6a8`；`int8`、`fp8`、`bf16` | 省略时 `int8`；`bf16`、`nvfp4` | `pika-flex-6step` |
 
 省略的选项取该模型的第一个选择，每个模型有自己的顺序：官方网络是参考实现，所以它的条件编码器默认也用官方 bf16 分片。
 manifest 按模型给出这些信息：`component_options` 把选项值映射到组件 id，`components` 列出任何选择都要用的组件
@@ -39,9 +56,9 @@ manifest 按模型给出这些信息：`component_options` 把选项值映射到
 | transformer，剪枝 | `Comfy-Org/MiniMax-H3@54472221` 单文件，每个分区：`bf16`（40.2 GB）、`int8_convrot`（21.0 GB）、`fp8_scaled`（21.0 GB）、`w6a8`（16.0 GB） |
 | transformer，Sulphur-3 | `SulphurAI/Sulphur-3@988224b9` 单文件，按 sha256 校验：`s3.safetensors`（`bf16`，40.2 GB）、`quantized/s3_w4a8.safetensors`（`w4a8`，11.4 GB） |
 | 条件编码器（Qwen3-VL-32B，取第 50 层） | 官方 `bf16` 分片（66.7 GB）；Comfy-Org `int8_convrot`（27.1 GB）与 `nvfp4_awq`（15.7 GB） |
-| sampler adapter | lightx2v Turbo `lightx2v/Minimax-h3-Turbo@ff0edf44`（每个 1.4 GB，8 步 v1.2 为 1.5 GB）；Pika H3 Flex `Pika-Labs/Pika-H3-Flex@3ff16644`（每个分区 2.8 GB），均按 sha256 校验 |
+| sampler adapter | 每个组件在 manifest 中声明上游仓库、固定提交、文件、下载大小和 SHA-256。 |
 
-transformer、条件编码器和 Turbo 三个选项互相独立。常用组合的需求（两个分区相同）：
+transformer、条件编码器和采样预设三个选项互相独立。常用组合的需求（两个分区相同）：
 
 | model | `--model-precision` | `--text-encoder-precision` | 适用 | 下载量 | 所需空闲显存（GiB）：`resident` / `staged` / `streamed` |
 |---|---|---|---|---|---|
@@ -56,7 +73,7 @@ transformer、条件编码器和 Turbo 三个选项互相独立。常用组合�
 | `sulphur-3-fl2va` | `bf16` | `int8` | 未量化的 Sulphur-3，工作站 GPU | 78.3 GB | 73.5 / 42.4 / 8.5 |
 
 显存一列是参考请求（480p 16:9、5 秒）在每个 `--memory-plan` 级别下需要的空闲显存，由各组件的声明推导得出。manifest 中
-模型的 `memory` 表给出默认选项下的数值；其他组合在引擎启动时按同一批声明准入。去噪与解码的激活显存随画幅 × 帧数增长：
+模型的 `memory` 表给出默认选项下的数值；引擎启动时还会按实际加载的 adapter 大小计算显存需求。去噪与解码的激活显存随画幅 × 帧数增长：
 默认模型在 streamed 下，5 秒 544×960 片段需 9.3 GiB，默认的 768p 画幅需 12.5 GiB；768p 下 10 秒片段需 19.4 GiB，
 最长片段（345 帧、14.4 秒，即 `--duration 15` 实际生成的长度）需 26.3 GiB。`streamed` 还希望主存放得下 transformer 的块
 （官方 `bf16` 64 GiB、剪枝 `bf16` 40 GiB、INT8/FP8 22 GiB、W6A8 18 GiB、Sulphur-3 的 W4A8 14 GiB），放不下时每步从磁盘读取。
@@ -84,8 +101,9 @@ Comfy-Org 的 bf16 条件编码器不作为组件。
 
 ```bash
 bin/models-pull --kind video-generation --provider minimax-h3 --model minimax-h3-fl2va-pruned                   # 默认选项
-bin/models-pull --kind video-generation --provider minimax-h3 --model minimax-h3-fl2va-pruned --turbo-steps 4   # 只补 4 步 Turbo adapter
+bin/models-pull --kind video-generation --provider minimax-h3 --model minimax-h3-fl2va-pruned --sampler-preset lightx2v-turbo-4step   # 只补 4 步 Turbo adapter
 bin/models-pull --kind video-generation --provider minimax-h3 --model minimax-h3-ref2va --text-encoder-precision int8
+bin/models-pull --kind video-generation --provider minimax-h3 --model minimax-h3-ref2va-pruned --model-precision int8 --sampler-preset lightx2v-fusion-4step-lite
 bin/models-pull --kind video-generation --provider minimax-h3 --model sulphur-3-fl2va                           # 在共用组件之外只补 Sulphur-3 的 W4A8 transformer
 bin/models-pull --kind video-generation --provider minimax-h3-pika-flex --model pika-h3-flex-fl2va-pruned       # 补 Pika adapter 和管线配置
 bin/models-pull --kind video-generation --provider minimax-h3 --component transformer-fl2va-comfy-int8          # 按 id 拉取单个组件
@@ -96,7 +114,7 @@ bin/models-pull --kind video-generation --provider minimax-h3 --component transf
 
 剪枝即 ComfyUI "pruned" 方案：对 2688 维 `silu(time_embedder(t))` 曲线按网格采样、保留低秩基底，
 并把每个 AdaLN 投影与基底预合成。attention 与 MLP 权重不变，因此命中它们的 LoRA 在剪枝模型上原样可用；
-命中 AdaLN 或 time_embedder 的 LoRA 需要官方模型。
+完整宽度的 AdaLN LoRA 需要官方模型；剪枝模型使用针对曲线投影的版本，如 Fusion 的 pruned 文件。
 
 ### Turbo adapter 的版本与已知反馈
 
@@ -105,7 +123,7 @@ sigma shift 取自 lightx2v 在[仓库讨论区](https://huggingface.co/lightx2v
 
 | adapter | 上游给出的设置 | 反馈 |
 |---|---|---|
-| `fl2va` 4 步 v1.3 | 视频 shift 6（[#57](https://huggingface.co/lightx2v/Minimax-h3-Turbo/discussions/57)） | 有 ComfyUI 用户报告：与其他 LoRA（fal Realism People、Motion Repair）或稀疏注意力一起用时输出不可用，同一工作流换回 v1.2 即正常。lightx2v 团队建议把强度调到 2.0，只在不叠加其他 LoRA 时有改善；团队表示已记录，留待后续版本。`--turbo-steps 4` 叠加 `--lora` 时请先出一条片子确认 |
+| `fl2va` 4 步 v1.3 | 视频 shift 6（[#57](https://huggingface.co/lightx2v/Minimax-h3-Turbo/discussions/57)） | 有 ComfyUI 用户报告：与其他 LoRA（fal Realism People、Motion Repair）或稀疏注意力一起用时输出不可用，同一工作流换回 v1.2 即正常。lightx2v 团队建议把强度调到 2.0，只在不叠加其他 LoRA 时有改善；团队表示已记录，留待后续版本。`--sampler-preset lightx2v-turbo-4step` 叠加 `--lora` 时请先出一条片子确认 |
 | `fl2va` 8 步 v1.1 | 视频 shift 6（#57） | lightx2v 自己的对比里列出了它相对 v1.2 表现较差的用例 |
 | `fl2va` 8 步 v1.2 | 视频 shift 12、音频 3（[#62](https://huggingface.co/lightx2v/Minimax-h3-Turbo/discussions/62)） | 它还改动 AdaLN 投影，lightx2v 确认必须配未剪枝的基座，所以只有 `minimax-h3-fl2va` 选用它。有用户请求发布兼容剪枝基座的版本；存在第三方的降秩转换版，本 runtime 不使用 |
 | `ref2va` 4 步 v1.0、8 步 v1.1 | 没有给出数值：#57 说 shift 6 的建议“适用于 FL2V，不适用于 REF2V”，因此沿用管线默认的 12 / 3 | 一位使用改装参考网络的用户报告：4 步 adapter 画面模糊抖动，8 步 adapter 语音不连贯，并认为 8 步 v1.0 更好 |
@@ -155,7 +173,7 @@ bin/loras inspect --id brand
 
 记录来自内置目录（`manifest.LORAS`）、用户注册表（`<models_root>/loras/registry.json`）以及每个已下载文件
 旁的 `lora.json` 标记。composable LoRA（style、character、motion、effect）以 `--lora id[:scale]` 堆叠，每次请求最多四个。
-决定采样方式的 adapter（lightx2v Turbo 与 Pika H3 Flex）不是 LoRA 记录：它们是模型的组件，由 `--turbo-steps` 或 provider 选定。
+采样 adapter 是模型组件，由 `--sampler-preset` 选定。
 
 ## 生成
 
@@ -163,15 +181,16 @@ bin/loras inspect --id brand
 
 ```bash
 bin/generate --model minimax-h3-fl2va-pruned \
-  --turbo-steps 4 --prompt "A red fox trotting through a snowy pine forest" \
+  --sampler-preset lightx2v-turbo-4step --prompt "A red fox trotting through a snowy pine forest" \
   --image /abs/first.png --duration 6 --height 544 --width 960 \
   --lora fal-realism-people:0.8 --output /abs/out.mp4
 
 bin/generate --model minimax-h3-ref2va-pruned --model-precision int8 \
+  --sampler-preset lightx2v-fusion-4step-lite --num-inference-steps 7 \
   --prompt "..." --reference image:/abs/subject.png --reference audio:/abs/voice.wav \
   --output /abs/out.mp4
 
-bin/generate --model sulphur-3-fl2va --turbo-steps 8 \
+bin/generate --model sulphur-3-fl2va --sampler-preset lightx2v-turbo-8step \
   --prompt "..." --image /abs/first.png --last-image /abs/last.png --output /abs/out.mp4
 
 bin/generate --provider minimax-h3-pika-flex \
@@ -184,10 +203,12 @@ bin/generate --provider minimax-h3-pika-flex \
 ## Server
 
 ```bash
-bin/server run --provider minimax-h3 --model minimax-h3-fl2va-pruned --turbo-steps 4 \
+bin/server run --provider minimax-h3 --model minimax-h3-fl2va-pruned --sampler-preset lightx2v-turbo-4step \
   --lora fal-realism-people --state-file /tmp/h3.json --parent-pid $$ --transport tcp
 ```
 
 协议 `video-generation-v1`：`POST /v1/video/generations`，`GET`/`DELETE` `/v1/video/generations/{id}`。
-组件选项（包括 `--turbo-steps`）是 load option：server 的每个请求都用启动时选定的 adapter 采样。
+组件选项（包括 `--sampler-preset`）是 load option：server 的每个请求都用启动时选定的 adapter 采样。
 composable LoRA 在启动时预加载；请求可以调整其权重，但不能新增 id。并发为 1。
+
+请求中的 `extra_body.modoforge.num_inference_steps` 可覆盖 Euler 预设的默认步数。同一服务可使用同一套权重依次生成 4 步和 7 步的视频。CLI 的结果 JSON 记录 `sampler_preset` 和实际的 `num_inference_steps`。

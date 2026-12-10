@@ -13,14 +13,13 @@ class PikaFlexProvider(H3Provider):
     name = PROVIDER_PIKA
     pipeline_collection = PIKA_COLLECTION
 
-    def resolve_inference_steps(self, requested: int | None, *, adapter_steps: int | None) -> int | None:
-        del adapter_steps
-        if requested is not None:
+    def resolve_inference_steps(self, requested: int | None, *, default_steps: int) -> int:
+        if requested is not None and (type(requested) is not int or requested != default_steps):
             raise InvalidArgumentError(
-                "Pika H3 Flex runs a fixed six-step schedule; num_inference_steps is not accepted",
+                "Pika H3 Flex runs a fixed six-step schedule; num_inference_steps must equal 6",
                 reason="inference_steps_fixed",
             )
-        return None
+        return default_steps
 
     def validate_request_canvas(self, canvas: tuple[int, int] | None) -> None:
         if canvas is None:

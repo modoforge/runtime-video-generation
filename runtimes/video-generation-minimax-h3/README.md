@@ -10,8 +10,25 @@ component store:
 
 | provider | pipeline |
 |---|---|
-| `minimax-h3` | MiniMaxAI's pipeline with an Euler sampler. `--num-inference-steps` sets the number of model evaluations (default 50). `--turbo-steps` samples with a lightx2v Turbo adapter instead, `4` or `8`, which fixes the model evaluations and the sigma shift its authors recommend. Each adapter is the latest lightx2v publishes for its slot: `fl2va` 4-step v1.3 and 8-step v1.1 (video shift 6), `ref2va` 4-step v1.0 and 8-step v1.1 (video shift 12). The official `fl2va` network takes 8-step v1.2 (video shift 12) instead: it also adapts the AdaLN projections, which a pruned network holds in curve form |
-| `minimax-h3-pika-flex` | Pika H3 Flex: Pika's pipeline and rank-128 adapter on a fixed six-step stochastic schedule. The canvas is one of the 480p/768p buckets, an `fl2va` model needs a first or last keyframe, and neither `--num-inference-steps` nor `--turbo-steps` is accepted |
+| `minimax-h3` | Euler. The preset selects the weights, sigma shifts and default step count. Each request can set `--num-inference-steps` to 1–100 model evaluations. |
+| `minimax-h3-pika-flex` | Native Pika Flex stochastic schedule. Omit the step count or set it to 6. Uses 480p/768p canvas buckets. FL2VA requires a first or last frame. |
+
+### Sampler presets
+
+Select one `--sampler-preset` at load time. The number in a preset name is its default evaluation count.
+
+| `--sampler-preset` | Partition | Default steps |
+|---|---|---:|
+| `euler` | FL2VA / Ref2VA | 50 |
+| `lightx2v-turbo-4step`, `lightx2v-turbo-8step` | FL2VA / Ref2VA | 4 / 8 |
+| `pika-turbo-2step-draft` | Ref2VA | 2 |
+| `pika-turbo-4step-full`, `pika-turbo-4step-lite` | FL2VA / Ref2VA | 4 |
+| `pika-turbo-8step-hd` | FL2VA / Ref2VA | 8 |
+| `lightx2v-fusion-4step-full`, `lightx2v-fusion-4step-lite` | Ref2VA | 4 |
+| `lightx2v-fusion-8step-full`, `lightx2v-fusion-8step-lite` | Ref2VA | 8 |
+| `pika-flex-6step` | FL2VA / Ref2VA (native Pika) | 6 |
+
+Fusion selects native weights for the official Ref2VA model and curve-projected weights for the pruned model. Sulphur-3 takes the FL2VA Euler presets. [Pika Turbo](https://huggingface.co/Pika-Labs/Pika-H3-Flex-Turbo-LoRA/tree/dcacd93a50f714ba1cd61c7ca2cc5f65e9a1ec60) · [LightX2V Fusion](https://huggingface.co/lightx2v/Minimax-H3-Turbo-Fusion/tree/660ce29d8082a504bc14bf6b7299e60441c05633)
 
 ## Models and weights
 
@@ -21,13 +38,13 @@ partition. Each provider has its own models and takes its default when `--model`
 The weight files that run a model are components, chosen by the component options; each may be
 left out:
 
-| provider | model | network | `--model-precision` | `--text-encoder-precision` | `--turbo-steps` |
+| provider | model | network | `--model-precision` | `--text-encoder-precision` | `--sampler-preset` |
 |---|---|---|---|---|---|
-| `minimax-h3` | `minimax-h3-{fl2va,ref2va}` | MiniMaxAI's official transformer | `bf16` | `bf16` when omitted; `int8`, `nvfp4` | none when omitted; `4`, `8` |
+| `minimax-h3` | `minimax-h3-{fl2va,ref2va}` | MiniMaxAI's official transformer | `bf16` | `bf16` when omitted; `int8`, `nvfp4` | `euler` by default |
 | `minimax-h3` | `minimax-h3-{fl2va,ref2va}-pruned` (`fl2va` is the default) | Comfy-Org's pruned transformer in AdaLN curve form | `w6a8` when omitted; `int8`, `fp8`, `bf16` | `int8` when omitted; `bf16`, `nvfp4` | as above |
-| `minimax-h3` | `sulphur-3-fl2va` | SulphurAI's Sulphur-3, a finetune of the pruned `fl2va` transformer | `w4a8` when omitted; `bf16` | `int8` when omitted; `bf16`, `nvfp4` | none when omitted; `4`, `8` |
-| `minimax-h3-pika-flex` | `pika-h3-flex-{fl2va,ref2va}` | the official transformer with Pika's adapter | `bf16` | `bf16` when omitted; `int8`, `nvfp4` | not accepted |
-| `minimax-h3-pika-flex` | `pika-h3-flex-{fl2va,ref2va}-pruned` (`fl2va` is the default) | the pruned transformer with Pika's adapter | `w6a8` when omitted; `int8`, `fp8`, `bf16` | `int8` when omitted; `bf16`, `nvfp4` | not accepted |
+| `minimax-h3` | `sulphur-3-fl2va` | SulphurAI's Sulphur-3, a finetune of the pruned `fl2va` transformer | `w4a8` when omitted; `bf16` | `int8` when omitted; `bf16`, `nvfp4` | `euler` by default |
+| `minimax-h3-pika-flex` | `pika-h3-flex-{fl2va,ref2va}` | the official transformer with Pika's adapter | `bf16` | `bf16` when omitted; `int8`, `nvfp4` | `pika-flex-6step` |
+| `minimax-h3-pika-flex` | `pika-h3-flex-{fl2va,ref2va}-pruned` (`fl2va` is the default) | the pruned transformer with Pika's adapter | `w6a8` when omitted; `int8`, `fp8`, `bf16` | `int8` when omitted; `bf16`, `nvfp4` | `pika-flex-6step` |
 
 An omitted option takes the model's first choice, and each model lists its own: an official
 network is the reference, so its conditioner defaults to the official bf16 shards as well. The
@@ -43,9 +60,9 @@ files, size, license, quantization and memory. `models list` reports each compon
 | transformer, pruned | `Comfy-Org/MiniMax-H3@54472221` single files per partition: `bf16` (40.2 GB), `int8_convrot` (21.0 GB), `fp8_scaled` (21.0 GB), `w6a8` (16.0 GB) |
 | transformer, Sulphur-3 | `SulphurAI/Sulphur-3@988224b9` single files, pinned by sha256: `s3.safetensors` (`bf16`, 40.2 GB), `quantized/s3_w4a8.safetensors` (`w4a8`, 11.4 GB) |
 | conditioner (Qwen3-VL-32B, read at layer 50) | official `bf16` shards (66.7 GB); Comfy-Org `int8_convrot` (27.1 GB) and `nvfp4_awq` (15.7 GB) |
-| sampler adapter | lightx2v Turbo `lightx2v/Minimax-h3-Turbo@ff0edf44` (1.4 GB each, 8-step v1.2 1.5 GB); Pika H3 Flex `Pika-Labs/Pika-H3-Flex@3ff16644` (2.8 GB per partition), pinned by sha256 |
+| sampler adapter | Each component declares its upstream repository, revision, file, download size and SHA-256 in the manifest. |
 
-The transformer, conditioner and Turbo options are independent of each other. What the usual
+The transformer, conditioner and sampler options are independent of each other. What the usual
 pairings need, on either partition:
 
 | model | `--model-precision` | `--text-encoder-precision` | for | download | free VRAM (GiB): `resident` / `staged` / `streamed` |
@@ -63,7 +80,7 @@ pairings need, on either partition:
 The VRAM column is what the reference request (480p 16:9, 5 s) needs free under each
 `--memory-plan` level, derived from the per-component declarations. A model's `memory` table in
 the manifest states it for the default options; any other combination is admitted against the
-same declarations when the engine starts. Denoising and decoding activations grow with
+same declarations and the resident size of the loaded adapters when the engine starts. Denoising and decoding activations grow with
 canvas × frames: streamed, the default model needs 9.3 GiB for a 5 s 544×960 clip and 12.5 GiB
 at the default 768p canvas, where a 10 s clip needs 19.4 GiB and the longest one (345 frames,
 14.4 s; what `--duration 15` generates) 26.3 GiB. `streamed` additionally wants the
@@ -102,8 +119,9 @@ a pre-cut file would; Comfy-Org's bf16 conditioner is not a component.
 
 ```bash
 bin/models-pull --kind video-generation --provider minimax-h3 --model minimax-h3-fl2va-pruned                   # the default options
-bin/models-pull --kind video-generation --provider minimax-h3 --model minimax-h3-fl2va-pruned --turbo-steps 4   # adds the 4-step Turbo adapter only
+bin/models-pull --kind video-generation --provider minimax-h3 --model minimax-h3-fl2va-pruned --sampler-preset lightx2v-turbo-4step   # adds the 4-step Turbo adapter only
 bin/models-pull --kind video-generation --provider minimax-h3 --model minimax-h3-ref2va --text-encoder-precision int8
+bin/models-pull --kind video-generation --provider minimax-h3 --model minimax-h3-ref2va-pruned --model-precision int8 --sampler-preset lightx2v-fusion-4step-lite
 bin/models-pull --kind video-generation --provider minimax-h3 --model sulphur-3-fl2va                           # Sulphur-3's W4A8 transformer beside the shared components
 bin/models-pull --kind video-generation --provider minimax-h3-pika-flex --model pika-h3-flex-fl2va-pruned       # adds Pika's adapter and pipeline configs
 bin/models-pull --kind video-generation --provider minimax-h3 --component transformer-fl2va-comfy-int8          # one component by id
@@ -117,7 +135,7 @@ no Turbo adapter.
 Pruning is the ComfyUI "pruned" recipe: the 2688-dim `silu(time_embedder(t))` curve is
 sampled on a grid, kept at low rank, and every AdaLN projection is pre-composed with the
 basis. Attention and MLP weights are untouched, so LoRAs targeting them run unchanged on
-pruned models; AdaLN and time-embedder LoRAs need an official model.
+pruned models. Full-width AdaLN adapters need either an official model or a curve-projected export such as pruned Fusion.
 
 ### Turbo adapter versions and reported issues
 
@@ -128,7 +146,7 @@ runtime.
 
 | adapter | upstream setting | reported |
 |---|---|---|
-| `fl2va` 4-step v1.3 | video shift 6 ([#57](https://huggingface.co/lightx2v/Minimax-h3-Turbo/discussions/57)) | A ComfyUI user got unusable output once it ran beside other LoRAs (fal Realism People, Motion Repair) or sparse attention, while v1.2 was fine in the same workflow. Raising its strength to 2.0, as the lightx2v team suggested, helped only without other LoRAs; the team noted the issue for a later release. Check a clip when stacking `--lora` on `--turbo-steps 4` |
+| `fl2va` 4-step v1.3 | video shift 6 ([#57](https://huggingface.co/lightx2v/Minimax-h3-Turbo/discussions/57)) | A ComfyUI user got unusable output once it ran beside other LoRAs (fal Realism People, Motion Repair) or sparse attention, while v1.2 was fine in the same workflow. Raising its strength to 2.0, as the lightx2v team suggested, helped only without other LoRAs; the team noted the issue for a later release. Check a clip when stacking `--lora` on `--sampler-preset lightx2v-turbo-4step` |
 | `fl2va` 8-step v1.1 | video shift 6 (#57) | lightx2v's own comparison lists cases it struggles with next to v1.2 |
 | `fl2va` 8-step v1.2 | video shift 12, audio 3 ([#62](https://huggingface.co/lightx2v/Minimax-h3-Turbo/discussions/62)) | It also adapts the AdaLN projections, and lightx2v confirms it needs the unpruned base, so only `minimax-h3-fl2va` selects it. Users asked for a pruned-compatible release; a third-party re-ranked conversion exists and is not used here |
 | `ref2va` 4-step v1.0, 8-step v1.1 | no number given: #57 states that shift 6 "applies to FL2V, not REF2V", so they keep the pipeline's 12 / 3 | One user of modified reference networks reported blurry, jittery output from the 4-step adapter and incoherent speech from the 8-step one, and preferred 8-step v1.0 |
@@ -198,9 +216,7 @@ bin/loras inspect --id brand
 Records live in the builtin catalogue (`manifest.LORAS`), the user registry
 (`<models_root>/loras/registry.json`) and the `lora.json` marker written next to every
 downloaded file. Composable LoRAs (style, character, motion, effect) stack up to four per
-request as `--lora id[:scale]`. The adapters that fix the sampler, lightx2v Turbo and Pika H3
-Flex, are not LoRA records: they are components of the model, selected by `--turbo-steps` or by
-the provider.
+request as `--lora id[:scale]`. Sampler adapters are model components selected by `--sampler-preset`.
 
 ## Generate
 
@@ -208,15 +224,16 @@ The inference runtime requires Python 3.12 and installs `transformers==5.26.0`, 
 
 ```bash
 bin/generate --model minimax-h3-fl2va-pruned \
-  --turbo-steps 4 --prompt "A red fox trotting through a snowy pine forest" \
+  --sampler-preset lightx2v-turbo-4step --prompt "A red fox trotting through a snowy pine forest" \
   --image /abs/first.png --duration 6 --height 544 --width 960 \
   --lora fal-realism-people:0.8 --output /abs/out.mp4
 
 bin/generate --model minimax-h3-ref2va-pruned --model-precision int8 \
+  --sampler-preset lightx2v-fusion-4step-lite --num-inference-steps 7 \
   --prompt "..." --reference image:/abs/subject.png --reference audio:/abs/voice.wav \
   --output /abs/out.mp4
 
-bin/generate --model sulphur-3-fl2va --turbo-steps 8 \
+bin/generate --model sulphur-3-fl2va --sampler-preset lightx2v-turbo-8step \
   --prompt "..." --image /abs/first.png --last-image /abs/last.png --output /abs/out.mp4
 
 bin/generate --provider minimax-h3-pika-flex \
@@ -230,11 +247,13 @@ model, the completed option values and the component behind each role.
 ## Server
 
 ```bash
-bin/server run --provider minimax-h3 --model minimax-h3-fl2va-pruned --turbo-steps 4 \
+bin/server run --provider minimax-h3 --model minimax-h3-fl2va-pruned --sampler-preset lightx2v-turbo-4step \
   --lora fal-realism-people --state-file /tmp/h3.json --parent-pid $$ --transport tcp
 ```
 
 Protocol `video-generation-v1`: `POST /v1/video/generations`, `GET`/`DELETE`
-`/v1/video/generations/{id}`. The component options, `--turbo-steps` among them, are load
+`/v1/video/generations/{id}`. The component options, `--sampler-preset` among them, are load
 options: a server samples every request with the adapter it started with. Composable LoRAs are
 preloaded at startup; requests may re-weight them but cannot add new ids. Concurrency is 1.
+
+Set `extra_body.modoforge.num_inference_steps` to override an Euler preset for one request. A server can generate a four-step clip and a seven-step clip with the same loaded weights. The CLI result JSON records the selected `sampler_preset` and effective `num_inference_steps`.

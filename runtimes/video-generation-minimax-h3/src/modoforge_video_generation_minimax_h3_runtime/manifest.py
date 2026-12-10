@@ -1,15 +1,14 @@
 """Provider, model, weight-component, LoRA catalogue and model-scan declarations for MiniMax-H3.
 
 Two providers, one per pipeline. ``minimax-h3`` runs MiniMaxAI's pipeline: Euler over the step
-count a request asks for or, with a lightx2v Turbo adapter (``turbo_steps``), over the steps and
-sigma shift that adapter was distilled on. ``minimax-h3-pika-flex`` runs Pika's pipeline: its own
+count a request asks for, with optional distilled adapters that supply recommended defaults. ``minimax-h3-pika-flex`` runs Pika's pipeline: its own
 adapter on a fixed six-step stochastic schedule and bucket canvases.
 
 A model is a network: one of the two transformer partitions (``fl2va`` for text and keyframes,
 ``ref2va`` for references), official or in Comfy-Org's pruned form, or Sulphur-3, SulphurAI's
 finetune of the keyframe partition, which exists in the pruned form only. It is assembled from
 components: its ``component_options`` map the weight options to the transformer and conditioner
-files they select, and ``turbo_steps`` to the sampler adapter.
+files they select, and ``sampler_preset`` to the sampler adapter.
 
 The official transformers and the bf16 conditioner are MiniMaxAI's diffusers / transformers
 shards; the pruned transformers and the quantized conditioners are Comfy-Org's single-file
@@ -60,6 +59,10 @@ COMFY_REPO = "Comfy-Org/MiniMax-H3"
 COMFY_REVISION = "54472221d27c695fca9621b0c3ed52f06c4af707"
 TURBO_REPO = "lightx2v/Minimax-h3-Turbo"
 TURBO_REVISION = "ff0edf44b7a96e1b1b4a0c84287dfe9f6a7d133e"
+PIKA_TURBO_REPO = "Pika-Labs/Pika-H3-Flex-Turbo-LoRA"
+PIKA_TURBO_REVISION = "dcacd93a50f714ba1cd61c7ca2cc5f65e9a1ec60"
+FUSION_REPO = "lightx2v/Minimax-H3-Turbo-Fusion"
+FUSION_REVISION = "660ce29d8082a504bc14bf6b7299e60441c05633"
 PIKA_REPO = "Pika-Labs/Pika-H3-Flex"
 PIKA_REVISION = "3ff166447d5edb1406107ab8370c42000ce173e4"
 # SulphurAI's finetune of the keyframe partition under the same license: pruned single files in Comfy-Org's layout.
@@ -181,16 +184,17 @@ def comfy_text_encoder(precision: str, filename: str, size_gb: float, quantizati
 
 
 def sampler_adapter(
-    workflow: str, steps: int, repo: str, revision: str, path: str, sha256: str, size_gb: float,
-    sigma_shift: tuple[float, float] | None = None,
+    preset: str, workflow: str, steps: int, repo: str, revision: str, path: str, sha256: str, size_gb: float,
+    *, sigma_shift: tuple[float, float] | None = None, layout: str = FORMAT_PEFT, pruned: bool | None = None,
 ) -> dict[str, Any]:
-    """A PEFT adapter over one partition that fixes the sampler: its model evaluations and, when the
-    adapter was distilled on one, the video and audio sigma shift."""
+    """One pinned sampler weight file and the defaults used when it is selected."""
     spec: dict[str, Any] = {
-        "kind": "sampler_adapter", "workflow": workflow, "steps": steps, "format": FORMAT_PEFT,
+        "kind": "sampler_adapter", "workflow": workflow, "preset": preset, "steps": steps, "format": layout,
         "size_gb": size_gb, "license": BASE_LICENSE,
         "sources": (pinned_file(repo, revision, path, sha256),),
     }
+    if pruned is not None:
+        spec["pruned"] = pruned
     if sigma_shift is not None:
         spec["sigma_shift"] = {"video": sigma_shift[0], "audio": sigma_shift[1]}
     return spec
@@ -290,33 +294,123 @@ COMPONENTS: dict[str, dict[str, Any]] = {
     # lightx2v Turbo: the latest adapter of each partition and step count, with the video and audio sigma shift its
     # authors recommend. Keyframe 4-step v1.3 and 8-step v1.1, reference 4-step v1.0 and 8-step v1.1 (all 768p).
     "sampler_adapter-turbo-fl2va-4step": sampler_adapter(
-        WORKFLOW_FL2VA, 4, TURBO_REPO, TURBO_REVISION, "minimax_h3_fl2v_turbo_4step_v1.3_768p_bf16.safetensors",
+        "lightx2v-turbo-4step", WORKFLOW_FL2VA, 4, TURBO_REPO, TURBO_REVISION, "minimax_h3_fl2v_turbo_4step_v1.3_768p_bf16.safetensors",
         "97b775707bb5732e01dba0cf3833d3fe2947c953859d4d05ea3bd74894c43d2b", 1.4, sigma_shift=(6.0, 3.0),
     ),
     "sampler_adapter-turbo-fl2va-8step": sampler_adapter(
-        WORKFLOW_FL2VA, 8, TURBO_REPO, TURBO_REVISION, "minimax_h3_fl2v_turbo_8step_v1.1_768p_bf16.safetensors",
-        "fb41185df94bf01f9ac1aeedc2f07e5f748da3b237d18a16f5b3f5960839fdab", 1.4, sigma_shift=(6.0, 3.0),
+        "lightx2v-turbo-8step", WORKFLOW_FL2VA, 8, TURBO_REPO, TURBO_REVISION, "minimax_h3_fl2v_turbo_8step_v1.1_768p_bf16.safetensors",
+        "fb41185df94bf01f9ac1aeedc2f07e5f748da3b237d18a16f5b3f5960839fdab", 1.4, sigma_shift=(6.0, 3.0), pruned=True,
     ),
     # Keyframe 8-step v1.2 also adapts the AdaLN projections, which only an official network holds at full width.
     "sampler_adapter-turbo-fl2va-8step-adaln": sampler_adapter(
-        WORKFLOW_FL2VA, 8, TURBO_REPO, TURBO_REVISION, "minimax_h3_fl2v_turbo_8step_v1.2_768p_bf16.safetensors",
-        "4c94278f9207209c193efd489e89c992d225e3fb3986c3658cf992c1e51f7b39", 1.5, sigma_shift=(12.0, 3.0),
+        "lightx2v-turbo-8step", WORKFLOW_FL2VA, 8, TURBO_REPO, TURBO_REVISION, "minimax_h3_fl2v_turbo_8step_v1.2_768p_bf16.safetensors",
+        "4c94278f9207209c193efd489e89c992d225e3fb3986c3658cf992c1e51f7b39", 1.5, sigma_shift=(12.0, 3.0), pruned=False,
     ),
     "sampler_adapter-turbo-ref2va-4step": sampler_adapter(
-        WORKFLOW_REF2VA, 4, TURBO_REPO, TURBO_REVISION, "minimax_h3_ref2v_turbo_4step_v1.0_768p_bf16.safetensors",
+        "lightx2v-turbo-4step", WORKFLOW_REF2VA, 4, TURBO_REPO, TURBO_REVISION, "minimax_h3_ref2v_turbo_4step_v1.0_768p_bf16.safetensors",
         "e470d3043fb3b8b4f8f77be39e3498071d18f09fd8658150eeb5bc6bb9a32d43", 1.4, sigma_shift=(12.0, 3.0),
     ),
     "sampler_adapter-turbo-ref2va-8step": sampler_adapter(
-        WORKFLOW_REF2VA, 8, TURBO_REPO, TURBO_REVISION, "minimax_h3_ref2v_turbo_8step_v1.1_768p_bf16.safetensors",
+        "lightx2v-turbo-8step", WORKFLOW_REF2VA, 8, TURBO_REPO, TURBO_REVISION, "minimax_h3_ref2v_turbo_8step_v1.1_768p_bf16.safetensors",
         "46c64fc94509489f18dd1f545172e30c8df7d4cc50a30e96744409b4288c937d", 1.4, sigma_shift=(12.0, 3.0),
+    ),
+    "sampler_adapter-pika-turbo-2step-draft-ref2va": sampler_adapter(
+        "pika-turbo-2step-draft", WORKFLOW_REF2VA, 2, PIKA_TURBO_REPO, PIKA_TURBO_REVISION,
+        "pika_h3_flex_turbo_2step_draft_ref2va.safetensors",
+        "2b492374a8407afa95f3cdff92e8b8ccd1fff7139ac13ffd6a987d33cd81e341", 3.91,
+        sigma_shift=(12.0, 3.0), layout=FORMAT_COMFY,
+    ),
+    "sampler_adapter-pika-turbo-4step-full-fl2va": sampler_adapter(
+        "pika-turbo-4step-full", WORKFLOW_FL2VA, 4, PIKA_TURBO_REPO, PIKA_TURBO_REVISION,
+        "pika_h3_flex_turbo_4step_fl2va.safetensors",
+        "8b0b5d2c53e435e637ed80afeff540135b90603ae53906f6aa8e66066776179d", 3.91,
+        sigma_shift=(6.0, 3.0), layout=FORMAT_COMFY,
+    ),
+    "sampler_adapter-pika-turbo-4step-lite-fl2va": sampler_adapter(
+        "pika-turbo-4step-lite", WORKFLOW_FL2VA, 4, PIKA_TURBO_REPO, PIKA_TURBO_REVISION,
+        "pika_h3_flex_turbo_4step_fl2va_lite_r32.safetensors",
+        "7c60a2ff31f7f56c1f59020c2441fa0532c7b3fd8a510fbd0f806327021f5367", 0.31,
+        sigma_shift=(6.0, 3.0), layout=FORMAT_COMFY,
+    ),
+    "sampler_adapter-pika-turbo-4step-full-ref2va": sampler_adapter(
+        "pika-turbo-4step-full", WORKFLOW_REF2VA, 4, PIKA_TURBO_REPO, PIKA_TURBO_REVISION,
+        "pika_h3_flex_turbo_4step_ref2va.safetensors",
+        "7f4ddf47ab9966059d9d3f886603f00ee44c0e309e71edf585ac7cbc33af2ee5", 3.91,
+        sigma_shift=(12.0, 3.0), layout=FORMAT_COMFY,
+    ),
+    "sampler_adapter-pika-turbo-4step-lite-ref2va": sampler_adapter(
+        "pika-turbo-4step-lite", WORKFLOW_REF2VA, 4, PIKA_TURBO_REPO, PIKA_TURBO_REVISION,
+        "pika_h3_flex_turbo_4step_ref2va_lite_r32.safetensors",
+        "c9482ccfffd2580b57a0b994035a94379afa97bc97dc0b05b5753e8ab906b9bd", 0.31,
+        sigma_shift=(12.0, 3.0), layout=FORMAT_COMFY,
+    ),
+    "sampler_adapter-pika-turbo-8step-hd-fl2va": sampler_adapter(
+        "pika-turbo-8step-hd", WORKFLOW_FL2VA, 8, PIKA_TURBO_REPO, PIKA_TURBO_REVISION,
+        "pika_h3_flex_turbo_8step_hd_fl2va.safetensors",
+        "32b768283ff3e0e1a195dca6537774e71f7cc376ef7116962f40b7a7af2d2ce2", 3.91,
+        sigma_shift=(6.0, 3.0), layout=FORMAT_COMFY,
+    ),
+    "sampler_adapter-pika-turbo-8step-hd-ref2va": sampler_adapter(
+        "pika-turbo-8step-hd", WORKFLOW_REF2VA, 8, PIKA_TURBO_REPO, PIKA_TURBO_REVISION,
+        "pika_h3_flex_turbo_8step_hd_ref2va.safetensors",
+        "dfe46d972408d1094053ff1f30c720bf16176ec334962009767ab0fff29e6de2", 3.91,
+        sigma_shift=(12.0, 3.0), layout=FORMAT_COMFY,
+    ),
+    "sampler_adapter-lightx2v-fusion-4step-full-ref2va": sampler_adapter(
+        "lightx2v-fusion-4step-full", WORKFLOW_REF2VA, 4, FUSION_REPO, FUSION_REVISION,
+        "minimax_h3_ref2v_turbo_fusion_4step_v1.0.safetensors",
+        "7b17448dfa7645bac7d0cc4048019e0be9b39c5a687cc91a02db680dc9d99018", 3.78,
+        sigma_shift=(12.0, 3.0), pruned=False,
+    ),
+    "sampler_adapter-lightx2v-fusion-4step-lite-ref2va": sampler_adapter(
+        "lightx2v-fusion-4step-lite", WORKFLOW_REF2VA, 4, FUSION_REPO, FUSION_REVISION,
+        "minimax_h3_ref2v_turbo_fusion_4step_v1.0_lite_r32.safetensors",
+        "a6000c4dcf11fd691fcb139f3b7b85bec6c972579829140413ed8c7fd850bfad", 0.67,
+        sigma_shift=(12.0, 3.0), pruned=False,
+    ),
+    "sampler_adapter-lightx2v-fusion-8step-full-ref2va": sampler_adapter(
+        "lightx2v-fusion-8step-full", WORKFLOW_REF2VA, 8, FUSION_REPO, FUSION_REVISION,
+        "minimax_h3_ref2v_turbo_fusion_8step_v1.0.safetensors",
+        "d199f017c340e78c11ad5c1d089e0c12d9216832279794bbb284a9c12d318e15", 3.78,
+        sigma_shift=(12.0, 3.0), pruned=False,
+    ),
+    "sampler_adapter-lightx2v-fusion-8step-lite-ref2va": sampler_adapter(
+        "lightx2v-fusion-8step-lite", WORKFLOW_REF2VA, 8, FUSION_REPO, FUSION_REVISION,
+        "minimax_h3_ref2v_turbo_fusion_8step_v1.0_lite_r32.safetensors",
+        "e3f198fca517b61440db6c5ce4f2c3f943132787cfd2125188c152cfc02b0b92", 0.67,
+        sigma_shift=(12.0, 3.0), pruned=False,
+    ),
+    "sampler_adapter-lightx2v-fusion-4step-lite-ref2va-pruned": sampler_adapter(
+        "lightx2v-fusion-4step-lite", WORKFLOW_REF2VA, 4, FUSION_REPO, FUSION_REVISION,
+        "pruned/minimax_h3_ref2v_turbo_fusion_4step_v1.0_lite_r32_pruned_comfyui.safetensors",
+        "fc088567ba9452137a3d91007b92aa2e045bfe79325f881f8da50d74a620df81", 0.82,
+        sigma_shift=(12.0, 3.0), layout=FORMAT_COMFY, pruned=True,
+    ),
+    "sampler_adapter-lightx2v-fusion-4step-full-ref2va-pruned": sampler_adapter(
+        "lightx2v-fusion-4step-full", WORKFLOW_REF2VA, 4, FUSION_REPO, FUSION_REVISION,
+        "pruned/minimax_h3_ref2v_turbo_fusion_4step_v1.0_pruned_comfyui.safetensors",
+        "86449d1d3604d6e0562bdf059b9225ca0bb07b69ca1f595e86f72647e51860cc", 5.22,
+        sigma_shift=(12.0, 3.0), layout=FORMAT_COMFY, pruned=True,
+    ),
+    "sampler_adapter-lightx2v-fusion-8step-lite-ref2va-pruned": sampler_adapter(
+        "lightx2v-fusion-8step-lite", WORKFLOW_REF2VA, 8, FUSION_REPO, FUSION_REVISION,
+        "pruned/minimax_h3_ref2v_turbo_fusion_8step_v1.0_lite_r32_pruned_comfyui.safetensors",
+        "425d1c1c105effdb04c360a235710d36e6cf0680b51d40c132d48f8ad422ef72", 0.82,
+        sigma_shift=(12.0, 3.0), layout=FORMAT_COMFY, pruned=True,
+    ),
+    "sampler_adapter-lightx2v-fusion-8step-full-ref2va-pruned": sampler_adapter(
+        "lightx2v-fusion-8step-full", WORKFLOW_REF2VA, 8, FUSION_REPO, FUSION_REVISION,
+        "pruned/minimax_h3_ref2v_turbo_fusion_8step_v1.0_pruned_comfyui.safetensors",
+        "8208de8caabf9f26d3b29f5897afc747a8c817ddf2c1ac43dab865d3c8ca5fb7", 5.22,
+        sigma_shift=(12.0, 3.0), layout=FORMAT_COMFY, pruned=True,
     ),
     # Pika H3 Flex: one rank-128 adapter per partition, sampled on the schedule of its own pipeline.
     "sampler_adapter-pika-flex-fl2va": sampler_adapter(
-        WORKFLOW_FL2VA, len(PIKA_DENOISING_STEP_LIST) - 1, PIKA_REPO, PIKA_REVISION, "fl2va/adapter.safetensors",
+        "pika-flex-6step", WORKFLOW_FL2VA, len(PIKA_DENOISING_STEP_LIST) - 1, PIKA_REPO, PIKA_REVISION, "fl2va/adapter.safetensors",
         "8ed6115d647ab11c1b38d04e63c4c6e1594128ae312f7b5635cd50563b7b9327", 2.8,
     ),
     "sampler_adapter-pika-flex-ref2va": sampler_adapter(
-        WORKFLOW_REF2VA, len(PIKA_DENOISING_STEP_LIST) - 1, PIKA_REPO, PIKA_REVISION, "ref2va/adapter.safetensors",
+        "pika-flex-6step", WORKFLOW_REF2VA, len(PIKA_DENOISING_STEP_LIST) - 1, PIKA_REPO, PIKA_REVISION, "ref2va/adapter.safetensors",
         "eef684ba1258f0cdbbbda6128188ad2688417f2eb17ff875375e74a32b6d61b5", 2.8,
     ),
     # Decodes in float32 beside an official transformer and in bf16 beside a pruned one (the ``bf16`` precision).
@@ -388,14 +482,6 @@ TEXT_ENCODER_CHOICES = {
         ("nvfp4", ("text_encoder-comfy-nvfp4",)),
     ),
 }
-# Turbo adapter of each partition by step count. An official keyframe network takes the 8-step adapter that also
-# adapts its AdaLN projections; a pruned one holds those in curve form and takes the adapter before it.
-TURBO_ADAPTERS = {
-    WORKFLOW_FL2VA: {4: "sampler_adapter-turbo-fl2va-4step", 8: "sampler_adapter-turbo-fl2va-8step"},
-    WORKFLOW_REF2VA: {4: "sampler_adapter-turbo-ref2va-4step", 8: "sampler_adapter-turbo-ref2va-8step"},
-}
-OFFICIAL_TURBO_ADAPTERS = {WORKFLOW_FL2VA: {8: "sampler_adapter-turbo-fl2va-8step-adaln"}}
-
 FL2VA_CAPABILITIES = (
     "text_to_video", "first_frame_to_video", "last_frame_to_video",
     "first_last_frame_to_video", "joint_audio_generation", "style_lora",
@@ -415,17 +501,12 @@ def transformer_choices(workflow: str, pruned: bool) -> tuple[tuple[str, tuple[s
     return tuple((precision, (f"transformer-{workflow}-comfy-{precision}",)) for precision in PRUNED_TRANSFORMER_PRECISIONS)
 
 
-def turbo_choices(workflow: str, pruned: bool) -> tuple[tuple[int | None, tuple[str, ...]], ...]:
-    """Rows of a minimax-h3 model's sampler adapter slot: none, or the Turbo adapter of ``turbo_steps``."""
-    adapters = TURBO_ADAPTERS[workflow]
-    if not pruned:
-        adapters = adapters | OFFICIAL_TURBO_ADAPTERS.get(workflow, {})
-    return ((None, ()), *((steps, (name,)) for steps, name in adapters.items()))
-
-
-def pika_choices(workflow: str) -> tuple[tuple[None, tuple[str, ...]], ...]:
-    """The one row of a Pika H3 Flex model's sampler adapter slot: its own adapter, so ``turbo_steps`` has no value there."""
-    return ((None, (f"sampler_adapter-pika-flex-{workflow}",)),)
+def sampler_choices(workflow: str, pruned: bool) -> tuple[tuple[str, tuple[str, ...]], ...]:
+    return (("euler", ()), *(
+        (spec["preset"], (name,)) for name, spec in COMPONENTS.items()
+        if spec["kind"] == "sampler_adapter" and spec["workflow"] == workflow
+        and "sigma_shift" in spec and spec.get("pruned", pruned) == pruned
+    ))
 
 
 def unit_declarations(components: Mapping[str, str]) -> dict[str, Mapping[str, Any]]:
@@ -483,7 +564,7 @@ def model_entry(
         "component_options": {
             "transformer": {"parameters": ("model_precision",), "choices": tuple(transformers)},
             "text_encoder": {"parameters": ("text_encoder_precision",), "choices": TEXT_ENCODER_CHOICES[pruned]},
-            "sampler_adapter": {"parameters": ("turbo_steps",), "choices": tuple(sampler_adapters)},
+            "sampler_adapter": {"parameters": ("sampler_preset",), "choices": tuple(sampler_adapters)},
         },
         "adaln_curve": COMFY_ADALN_CURVE if pruned else None,
         "source": source,
@@ -510,7 +591,7 @@ MINIMAX_MODELS = tuple(
     model_entry(
         model_id=f"minimax-h3-{workflow}{'-pruned' if pruned else ''}", workflow=workflow, pruned=pruned,
         source=BASE_SOURCE, transformers=transformer_choices(workflow, pruned),
-        pipeline_components=BASE_PIPELINE_COMPONENTS, sampler_adapters=turbo_choices(workflow, pruned), text_to_video=True,
+        pipeline_components=BASE_PIPELINE_COMPONENTS, sampler_adapters=sampler_choices(workflow, pruned), text_to_video=True,
     )
     for workflow in WORKFLOWS for pruned in (False, True)
 )
@@ -518,7 +599,7 @@ MINIMAX_MODELS = tuple(
 SULPHUR_MODEL = model_entry(
     model_id="sulphur-3-fl2va", workflow=WORKFLOW_FL2VA, pruned=True,
     source=SULPHUR_SOURCE, transformers=SULPHUR_TRANSFORMER_CHOICES,
-    pipeline_components=BASE_PIPELINE_COMPONENTS, sampler_adapters=turbo_choices(WORKFLOW_FL2VA, True), text_to_video=True,
+    pipeline_components=BASE_PIPELINE_COMPONENTS, sampler_adapters=sampler_choices(WORKFLOW_FL2VA, True), text_to_video=True,
 )
 BASE_MODELS = (*MINIMAX_MODELS, SULPHUR_MODEL)
 # Pika H3 Flex anchors the keyframe partition on a first or last frame: it has no text-only mode.
@@ -526,7 +607,7 @@ PIKA_MODELS = tuple(
     model_entry(
         model_id=f"pika-h3-flex-{workflow}{'-pruned' if pruned else ''}", workflow=workflow, pruned=pruned,
         source=BASE_SOURCE, transformers=transformer_choices(workflow, pruned),
-        pipeline_components=PIKA_PIPELINE_COMPONENTS, sampler_adapters=pika_choices(workflow), text_to_video=False,
+        pipeline_components=PIKA_PIPELINE_COMPONENTS, sampler_adapters=(("pika-flex-6step", (f"sampler_adapter-pika-flex-{workflow}",)),), text_to_video=False,
     )
     for workflow in WORKFLOWS for pruned in (False, True)
 )
@@ -610,15 +691,15 @@ PROVIDERS = (
         provider=PROVIDER_BASE, default_model=DEFAULT_MODEL, models=BASE_MODELS,
         sampler={
             "kind": "euler", "default_steps": DEFAULT_INFERENCE_STEPS, "step_range": INFERENCE_STEP_RANGE,
-            "turbo_steps": option_choices(BASE_MODELS, "turbo_steps"),
+            "presets": option_choices(BASE_MODELS, "sampler_preset"),
         },
-        # A Turbo adapter fixes the step count; without one a request chooses it.
-        features={"supports_inference_steps": True, "turbo_steps_fix_inference_steps": True},
+        features={"supports_inference_steps": True},
     ),
     provider_entry(
         provider=PROVIDER_PIKA, default_model=PIKA_DEFAULT_MODEL, models=PIKA_MODELS,
         sampler={
-            "kind": "pika_flex_six_step", "denoising_step_list": PIKA_DENOISING_STEP_LIST,
+            "kind": "pika_flex_six_step", "presets": option_choices(PIKA_MODELS, "sampler_preset"),
+            "default_steps": len(PIKA_DENOISING_STEP_LIST) - 1, "denoising_step_list": PIKA_DENOISING_STEP_LIST,
             "canvas_tiers": ("480p", "768p"),
         },
         features={"supports_inference_steps": False},
@@ -646,13 +727,12 @@ __all__ = [
     "COMPOSABLE_STACK_LIMIT", "DEFAULT_INFERENCE_STEPS", "DEFAULT_MODEL",
     "FAL_REALISM_REPO", "FAL_REALISM_REVISION", "FORMAT_COMFY", "FORMAT_DIFFUSERS", "FORMAT_PEFT",
     "INFERENCE_STEP_RANGE", "KIND", "LORAS", "LORA_CATEGORIES", "MINIMAX_MODELS", "MODELS_BY_ID",
-    "OFFICIAL_TURBO_ADAPTERS",
     "PIKA_DEFAULT_MODEL", "PIKA_DENOISING_STEP_LIST", "PIKA_MODELS", "PIKA_PIPELINE_COMPONENTS", "PIKA_REPO",
     "PIKA_REVISION", "PROVIDERS", "PROVIDER_BASE", "PROVIDER_NAMES", "PROVIDER_PIKA",
     "PRUNED_TRANSFORMER_PRECISIONS", "QUANT_FP8", "QUANT_INT8", "QUANT_NVFP4_AWQ", "QUANT_W4A8", "QUANT_W6A8",
     "REFERENCE_FRAMES", "REFERENCE_PIXELS", "SHARED_COMPONENTS", "SULPHUR_MODEL", "SULPHUR_REPO", "SULPHUR_REVISION",
     "SULPHUR_TRANSFORMER_CHOICES", "SUPPORTED_MODELS", "SUPPORTED_MODEL_IDS",
-    "TEXT_ENCODER_CHOICES", "TURBO_ADAPTERS", "TURBO_REPO", "TURBO_REVISION", "UNIT_DEMANDS", "WHOLE_PLANS",
+    "TEXT_ENCODER_CHOICES", "TURBO_REPO", "TURBO_REVISION", "UNIT_DEMANDS", "WHOLE_PLANS",
     "WORKFLOWS", "WORKFLOW_FL2VA", "WORKFLOW_REF2VA", "component_catalog", "declared_units", "loras_dir",
     "model_scan_rules", "request_activations", "shard_files", "source", "unit_declarations",
 ]

@@ -55,16 +55,12 @@ PARAMS = {
         choices=option_choices(SUPPORTED_MODELS, "text_encoder_precision"),
         request_sources=("load_options.text_encoder_precision",),
     ),
-    "turbo-steps": ParamSpec(
-        key="turbo-steps",
-        description=(
-            "sample a minimax-h3 model with the lightx2v Turbo adapter of this many model evaluations; "
-            "when omitted the model samples without an adapter"
-        ),
-        example=4,
-        type=int,
-        choices=option_choices(SUPPORTED_MODELS, "turbo_steps"),
-        request_sources=("load_options.turbo_steps",),
+    "sampler-preset": ParamSpec(
+        key="sampler-preset",
+        description="sampling weights and schedule defaults for the selected model",
+        example="pika-turbo-4step-lite",
+        choices=option_choices(SUPPORTED_MODELS, "sampler_preset"),
+        request_sources=("load_options.sampler_preset",),
     ),
     "device": ParamSpec(
         key="device",
@@ -175,8 +171,8 @@ PARAMS = {
     "num-inference-steps": ParamSpec(
         key="num-inference-steps",
         description=(
-            "model evaluations of a minimax-h3 model sampled without a Turbo adapter; "
-            "a Turbo adapter and Pika H3 Flex fix their own"
+            "number of model evaluations; Euler presets accept 1–100 and default to their recommended count. "
+            "The native Pika Flex schedule takes six"
         ),
         example=50,
         type=int,
@@ -207,7 +203,7 @@ PARAMS = {
 }
 
 COMPONENT_OPTION_PARAMETERS = (
-    CommandParameter("model-precision"), CommandParameter("text-encoder-precision"), CommandParameter("turbo-steps"),
+    CommandParameter("model-precision"), CommandParameter("text-encoder-precision"), CommandParameter("sampler-preset"),
 )
 PROVIDER_IDENTITIES = ((KIND, PROVIDER_BASE), (KIND, PROVIDER_PIKA))
 
