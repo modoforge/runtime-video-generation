@@ -79,8 +79,9 @@ def test_runtime_and_cli_use_canonical_architecture() -> None:
         ("video-generation", "minimax-h3"), ("video-generation", "minimax-h3-pika-flex"),
     )
     assert isinstance(cli.build_cli(), RuntimeCLI)
-    for name in ("runtime.py", "param.py", "manifest.py", "cli.py", "device.py", "errors.py"):
+    for name in ("runtime.py", "param.py", "manifest.py", "cli.py", "device.py"):
         assert (PACKAGE / name).is_file()
+    assert not (PACKAGE / "errors.py").exists()
     assert sorted(path.stem for path in (PACKAGE / "providers").glob("*.py")) == [
         "__init__", "base", "canvas", "components", "curve_transformer", "feed_forward", "lora", "minimax_h3",
         "pika_flex", "request", "weights",
@@ -516,9 +517,11 @@ def test_models_pull_and_prefetch_download_what_the_options_select(models_root: 
         ["models", "pull", *PIKA, "--model", "minimax-h3-fl2va"],
         ["models", "pull", *PIKA, "--model", "sulphur-3-fl2va"],
         ["models", "pull", *PIKA, "--model", "pika-h3-flex-fl2va", "--sampler-preset", "lightx2v-turbo-4step"],
-        ["models", "prefetch", "--model", "nope"],
     ):
         assert cli.main(refused) == 20, refused
+    with pytest.raises(SystemExit) as exc:
+        cli.main(["models", "prefetch", "--model", "nope"])
+    assert exc.value.code == 2
     # Two providers: a pull has to name the one it is for.
     with pytest.raises(SystemExit):
         cli.main(["models", "pull", "--model", "minimax-h3-fl2va"])

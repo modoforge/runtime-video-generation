@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from modoforge_runtime_common.lora import LoraRecord, LoraSource
-from modoforge_video_generation_minimax_h3_runtime.errors import InvalidArgumentError
+from modoforge_runtime_common.errors import InvalidArgumentError
 from modoforge_video_generation_minimax_h3_runtime.providers import canvas, lora
 
 # -- canvas -----------------------------------------------------------------

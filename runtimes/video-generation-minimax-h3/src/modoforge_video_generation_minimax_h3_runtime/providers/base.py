@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
-import importlib.util
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from modoforge_video_generation_minimax_h3_runtime.errors import (
-    InvalidArgumentError,
-    MissingDependencyError,
+from modoforge_runtime_common.component_engine import (
+    ComponentEngineBase,
+    check_component_runtime_health,
+    validate_seed,
 )
+from modoforge_runtime_common.errors import InvalidArgumentError
 from modoforge_video_generation_minimax_h3_runtime.manifest import (
     COMPONENTS,
     DEFAULT_INFERENCE_STEPS,
@@ -40,6 +41,8 @@ from modoforge_video_generation_minimax_h3_runtime.providers.request import (
     H3GenerationRequest,
 )
 from modoforge_video_generation_minimax_h3_runtime.runtime import RUNTIME
+
+INFERENCE_MODULES = ("torch", "diffusers", "transformers", "safetensors", "av")
 
 
 class H3Provider(ABC):
@@ -118,21 +121,16 @@ class H3Provider(ABC):
             shared_gpu_memory=shared_gpu_memory, attention_backend=attention_backend, loras=loras, store=store,
         )
 
-    def health_check(self) -> tuple[bool, str]:
-        missing = [
-            name for name in ("torch", "diffusers", "transformers", "safetensors", "av")
-            if importlib.util.find_spec(name) is None
-        ]
-        if missing:
-            return False, f"missing: {', '.join(missing)}"
-        catalog = component_catalog(RUNTIME.models_root)
-        ready = [model_id for model_id in RUNTIME.model_ids(KIND, self.name) if catalog.model_ready(model_id)]
-        if not ready:
-            return False, "no model has its weights; run `models pull --model <model>`"
-        return True, f"models ready: {', '.join(ready)}"
+    def health_check(self, *, environment_only: bool = False) -> tuple[bool, str]:
+        return check_component_runtime_health(
+            INFERENCE_MODULES,
+            environment_only=environment_only,
+            catalog=component_catalog(RUNTIME.models_root),
+            model_ids=RUNTIME.model_ids(KIND, self.name),
+        )
 
 
-class H3Engine:
+class H3Engine(ComponentEngineBase):
     """A model's selected components preloaded with composable LoRAs, shared by CLI and Server."""
 
     def __init__(
@@ -154,45 +152,31 @@ class H3Engine:
                 f"provider {provider.name!r} has no model {model!r}; its models: {list(models)}",
                 reason="unsupported_model",
             )
-        # The options as completed by the model's defaults, and the components they select by role.
-        self.component_options, self.components = component_catalog(RUNTIME.models_root).select(model, component_options)
+        super().__init__(
+            provider=provider, model=model, component_options=component_options, device=device,
+            memory_plan=memory_plan, loras=loras, store=store, shared_gpu_memory=shared_gpu_memory,
+        )
         spec = MODELS_BY_ID[model]
-        self.provider = provider
-        self.model = model
         self.workflow = str(spec["workflow"])
         self.pruned = bool(spec["pruned"])
         self.text_to_video = "text_to_video" in spec["supported_modes"]
         adapter = self.components.get("sampler_adapter")
         self.default_steps: int = COMPONENTS[adapter]["steps"] if adapter else DEFAULT_INFERENCE_STEPS
-        self.device = device
-        self.memory_plan = memory_plan
-        self.shared_gpu_memory = shared_gpu_memory
         self.attention_backend = attention_backend
-        self.loras = loras
-        self.store = store
-        self.placement: dict[str, Any] = {}
-        self.preloaded = False
-        self.closed = False
 
-    @property
-    def dtype_name(self) -> str:
-        return "bfloat16"
+    def _component_catalog(self) -> Any:
+        return component_catalog(RUNTIME.models_root)
 
-    def preload(self) -> None:
-        component_catalog(RUNTIME.models_root).require(self.model, self.components.values())
-        self._check_loras(self.loras)
-        self.store.load_components(
-            model=self.model, components=self.components, device=self.device, memory_plan=self.memory_plan,
-            shared_gpu_memory=self.shared_gpu_memory, attention_backend=self.attention_backend,
-            collection=self.provider.pipeline_collection,
+    def _load_components_kwargs(self) -> dict[str, Any]:
+        return {
+            "attention_backend": self.attention_backend,
+            "collection": self.provider.pipeline_collection,
+        }
+
+    def _check_lora_compatibility(self, *, record: Any, analysis: Mapping[str, Any]) -> None:
+        check_model_compatibility(
+            record=record, analysis=analysis, workflow=self.workflow, pruned=self.pruned,
         )
-        self.store.attach_loras(self.loras)
-        self.placement = self.store.plan_placement()
-        self.preloaded = True
-
-    def warm(self) -> None:
-        """Load the transformer ahead of the first request; a single generation loads each component on first use."""
-        self.store.warm()
 
     def generate(
         self,
@@ -210,8 +194,7 @@ class H3Engine:
         seed: int | None = None,
         loras: tuple[Any, ...] | None = None,
     ) -> dict[str, Any]:
-        if not self.preloaded:
-            raise InvalidArgumentError("engine is not preloaded", reason="engine_not_ready")
+        self._require_preloaded()
         request = self.build_request(
             prompt=prompt, output=output, image=image, last_image=last_image,
             references=references, height=height, width=width, duration=duration,
@@ -291,17 +274,8 @@ class H3Engine:
             validate_references(parsed_references)
         canvas = validate_canvas(height, width)
         self.provider.validate_request_canvas(canvas)
-        selections = parse_lora_selections(loras) if loras is not None else self.loras
-        unknown = sorted(
-            {selection.id for selection in selections} - {selection.id for selection in self.loras}
-        )
-        if unknown:
-            raise InvalidArgumentError(
-                f"LoRAs {unknown} were not preloaded; restart with --lora to add them",
-                reason="lora_not_preloaded",
-            )
-        if seed is not None and seed < 0:
-            raise InvalidArgumentError("seed must be non-negative", reason="seed_invalid")
+        selections = self._resolve_request_loras(loras, parse_lora_selections)
+        validate_seed(seed)
         return H3GenerationRequest(
             prompt=prompt,
             output=Path(output),
@@ -317,33 +291,6 @@ class H3Engine:
                 num_inference_steps, default_steps=self.default_steps,
             ),
         )
-
-    def close(self) -> None:
-        if self.closed:
-            return
-        self.closed = True
-        self.store.close()
-
-    def _check_loras(self, selections: tuple[LoraSelection, ...]) -> None:
-        catalog = self.store.catalog
-        for selection in selections:
-            record, _status = catalog.record(selection.id)
-            if record.role != "composable":
-                raise InvalidArgumentError(
-                    f"LoRA {selection.id!r} has role {record.role!r}; only composable LoRAs "
-                    "can be selected with --lora",
-                    reason="lora_role_invalid",
-                )
-            if not catalog.downloaded(record):
-                raise MissingDependencyError(
-                    f"LoRA {selection.id!r} is not downloaded; run `loras pull --id {selection.id}`",
-                    reason="lora_not_downloaded",
-                )
-            marker = catalog.marker(record.id) or {}
-            check_model_compatibility(
-                record=record, analysis=marker.get("analysis") or {},
-                workflow=self.workflow, pruned=self.pruned,
-            )
 
 
 __all__ = ["H3Engine", "H3Provider"]

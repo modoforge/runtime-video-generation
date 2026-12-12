@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from modoforge_video_generation_minimax_h3_runtime.errors import InvalidArgumentError
+from modoforge_runtime_common.errors import InvalidArgumentError
 from modoforge_video_generation_minimax_h3_runtime.manifest import PROVIDER_PIKA
 from modoforge_video_generation_minimax_h3_runtime.providers.base import H3Provider
 from modoforge_video_generation_minimax_h3_runtime.providers.canvas import pika_bucket
