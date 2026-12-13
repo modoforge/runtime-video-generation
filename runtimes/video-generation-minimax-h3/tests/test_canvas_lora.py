@@ -243,6 +243,7 @@ def test_model_compatibility_rules() -> None:
 
 
 def test_pruned_fusion_bias_survives_diffusers_adapter_loading() -> None:
+    pytest.importorskip("torch.nn")
     torch = pytest.importorskip("torch")
     pytest.importorskip("diffusers")
     pytest.importorskip("peft")
